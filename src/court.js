@@ -1,4 +1,4 @@
-import { inGateFrame, basin } from './approach-plan.js'
+import { inGateFrame, basin, corner } from './approach-plan.js'
 import {
   PI,
   TAU,
@@ -247,13 +247,16 @@ function gallery(count, wing) {
         let x = s * (w / 2 + 2)
         box('blocks', x, f - 0.18, -2.07, 4, 0.34, 4.16)
         floor('tile', x, f, -2.03, 4, 4.08, 1, 0.82)
-        // The first-floor passage opens across the diagonal of this corner.
-        if (!(wing === 2 && s === -1 && level === 0)) {
+        // Identify the open corner in world coordinates: the south gallery's
+        // local X axis points west. All other corners retain both outer walls.
+        const [cx, , cz] = world(x, 0, -2)
+        const gate = level === 0 && abs(cx - corner.x) < 0.01 && abs(cz - corner.z) < 0.01
+        if (!gate) {
           box('rubble', x, f + step * 0.5, -3.96, 4.09, step, 0.392, 0.86)
           box('rubble', s * (w / 2 + 3.96), f + step * 0.5, -2, 0.4, step, 4, 0.86)
         }
         box('brick', x, f + step - 0.32, -2, 4, 0.6, 4, 0.45)
-        if (wing !== 2 || s !== -1 || level !== 0) lamp(x, f + 2.4, -3.39, 1, 3, true)
+        if (!gate) lamp(x, f + 2.4, -3.39, 1, 3, true)
       }
     }
   }

@@ -29,6 +29,11 @@ try {
   console.log('ready', url || 'embedded HTML')
   const click = (key) => page.locator(key).click({ timeout: 15000 })
   const place = () => page.locator('#area').innerText()
+  const pin = (id) =>
+    page.locator('#drawing [data-to="' + id + '"]').evaluate((el) => ({
+      x: parseFloat(el.style.left),
+      y: parseFloat(el.style.top),
+    }))
   const frame = async (path) => {
     await page.waitForTimeout(560)
     await page.screenshot({ path: '/tmp/' + path + '.jpg', quality: 95 })
@@ -59,7 +64,9 @@ try {
   await click('#mapBtn')
   await click('[data-floor="1"]')
   assert.ok(await page.locator('#insideNote').isVisible())
-  await click('#places [data-to="gate"]')
+  const gate = await pin('gate')
+  assert.ok(gate.x > 0 && gate.x < 25 && gate.y > 75 && gate.y < 100, 'gate in southwest of ground floor')
+  await click('#drawing [data-to="gate"]')
   await page.waitForFunction(() => document.querySelector('#area').textContent === '大門の間')
   await frame('gate')
   await click('#mapBtn')
@@ -163,6 +170,9 @@ try {
       .locator('#map')
       .evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight),
   )
+  const road = await pin('village')
+  const portal = await pin('gate')
+  assert.ok(road.x > 0 && road.x < portal.x && road.y < 100 && road.y > portal.y, 'village southwest of gate')
   await page.locator('#fromVillage').tap()
   await page.waitForSelector('#tourBtn:has-text("自動歩行を止める")')
   assert.equal(await place(), 'オルコ村の坂道')

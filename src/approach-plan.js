@@ -1,15 +1,22 @@
 import { door } from './cellar-plan.js'
 
-// Court coordinates use north = -Z. The gate is set into the clipped corner
-// where the south and east arcades meet. Model the approach on its own axis.
-export const corner = { x: 16, z: 20, angle: Math.PI / 4, join: 17 }
-export function worldPoint(x, z) {
-  return [corner.x + (x + z - corner.join) * Math.SQRT1_2, corner.z + (z - corner.join - x) * Math.SQRT1_2]
+// +X is east and -Z north in the viewer. The long axis of the courtyard
+// stays fixed. Turning UNESCO nomination 1549, fig. 2.11, clockwise to fit
+// that axis puts the chamfered main entrance at the southwest junction.
+export const corner = { x: -16, z: 20, angle: -Math.PI / 4, join: 17 }
+const c = Math.cos(corner.angle),
+  s = Math.sin(corner.angle)
+
+// The street, steps, wicket and entrance hall share a single rigid transform.
+// Local +X is still on the right when walking in from the village.
+export function worldPoint(u, v) {
+  const depth = v - corner.join
+  return [corner.x + c * u + s * depth, corner.z - s * u + c * depth]
 }
 export function localPoint(x, z) {
-  const a = x - corner.x,
-    b = z - corner.z
-  return [(a - b) * Math.SQRT1_2, corner.join + (a + b) * Math.SQRT1_2]
+  const dx = x - corner.x,
+    dz = z - corner.z
+  return [c * dx - s * dz, corner.join + s * dx + c * dz]
 }
 export function inGateFrame(at, fn) {
   const [x, z] = worldPoint(0, 0)
@@ -60,7 +67,9 @@ export const vestibulePath = [
   [0, 20.1],
   [0, corner.join],
 ]
+// Follow the south, east and north sides to keep the courtyard on the left.
 export const courtPath = [
+  [16, corner.z],
   [16, -20.1],
   [0, -20.1],
   [0, -22],

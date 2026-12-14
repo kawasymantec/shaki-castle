@@ -99,7 +99,7 @@ function stairs(x, z) {
 function floorHeight(x, z) {
   const a = abs(x),
     b = abs(z)
-  if (z > 19 && x > 14) return outsideY(localPoint(x, z)[1])
+  if (z > corner.z) return outsideY(localPoint(x, z)[1])
   if (z < -21.94) return low - clamp((-z - 22.07) / 7.75) * 4.35
   if (stairs(x, z)) return low + clamp((b - 10.07) / 7.44) * step
   if (a > 13.48 || b > 17.48) return low

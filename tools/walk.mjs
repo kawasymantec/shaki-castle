@@ -46,6 +46,22 @@ function walkTo(x, z) {
   equal(p.z, z)
 }
 const go = (id) => teleport(places.find((d) => d.id === id))
+// The village must face the southwest corner without mirroring the road.
+equal(corner.x, -16)
+equal(corner.z, 20)
+const [gateX, gateZ] = worldPoint(0, wicket.z)
+const [openingX, openingZ] = worldPoint(wicket.x, wicket.z)
+const [wellX, wellZ] = worldPoint(well.x, well.z)
+go('village')
+assert.ok(p.x < gateX && gateX < corner.x && p.z > gateZ && gateZ > corner.z)
+equal(p.yaw, Math.PI / 4)
+const rightOfGate = (x, z) => (x - gateX) * Math.cos(p.yaw) + (z - gateZ) * Math.sin(p.yaw)
+assert.ok(rightOfGate(wellX, wellZ) > 0 && rightOfGate(openingX, openingZ) < 0)
+const distance = Math.hypot(openingX - p.x, openingZ - p.z)
+move(Math.sin(p.yaw) * distance, -Math.cos(p.yaw) * distance)
+equal(p.x, openingX)
+equal(p.z, openingZ)
+assert.equal(placeName(), 'くぐり戸')
 go('village')
 let previousHeight = p.floor
 for (const [x, z] of path) {
@@ -75,7 +91,11 @@ for (const [x, z] of [
   [0, corner.join],
 ])
   walkTo(...worldPoint(x, z))
+walkTo(-16, -20)
 walkTo(-16, 20)
+walkTo(16, 20)
+move(5, 5)
+assert.ok(p.x <= 17.23 && p.z <= 21.25, 'the old southeast corner must be closed')
 walkTo(16, 20)
 walkTo(16, -20)
 assert.equal(placeName(), '石の回廊')
@@ -91,7 +111,7 @@ assert.ok(Math.hypot(a - basin.x, b - basin.z) > basin.r, 'the fountain has to b
 for (const dt of [1 / 60, 0.21]) {
   startTour(dt === 0.21)
   const sequence = []
-  for (let t = 0; t < 68 && tour.active; t += dt) {
+  for (let t = 0; t < 76 && tour.active; t += dt) {
     const { x, z } = p
     advanceTour(dt)
     assert.ok(Math.hypot(p.x - x, p.z - z) <= dt * 2.85 + 0.00001, 'guided walk must be continuous')
@@ -220,5 +240,5 @@ move(0, 4)
 assert.ok(p.z < 0.72, 'the pond edge must stop the player')
 console.log(
   places.length,
-  'destinations, all five cells, grilles, chamber route both ways, stairs, guided walk, both directions through the corner gate and terrace passed.',
+  'destinations, all five cells, grilles, chamber route both ways, stairs, guided walk, both directions through the southwest gate and terrace passed.',
 )

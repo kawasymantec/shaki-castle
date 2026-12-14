@@ -28,13 +28,13 @@ export function planMarkup(print = false, opened = false, overview = false) {
   g += `<polyline points="${route.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#ffcd76" stroke-width=".145" stroke-linecap="round" stroke-dasharray=".32 .39"/>
     <path transform="translate(${endX} ${endZ})" d="M.5 0L-.22 -.38 -.06 0 -.22 .38Z" fill="#ffcd76"/>
     <path d="M0 -28.8V-23.5m-.42-.61L0 -23.5l.42-.61" stroke="#fff1cf" stroke-width=".15" fill="none"/>
-    <path d="M0 -49.35l.65 1.98-.65-.36-.65.36Z" fill="#edcd8d"/>
     <path d="M1.6 -44.1A1.8 1.8 0 0 1 3.4 -42.3" fill="none" stroke="#ffda95" stroke-width=".067" stroke-dasharray=".2 .17"/>`
   g += box(opened ? openDoor : door, '#ffad55')
   g += box(desk, '#d4a76b') + box(seat, '#dfc898')
   g +=
     '<path d="M6.33 -41.55v-.72h.81v.72M5.85 -40.55h.62m.5 -.1h.45" fill="none" stroke="#765334" stroke-width=".1"/>'
   if (overview) return g + '</g>'
+  g += '<path d="M0 -49.35l.65 1.98-.65-.36-.65.36Z" fill="#edcd8d"/>'
   g += label(0, -49.66, 'N', 0.86) + label(0, -20.92, '一階へ', 0.93)
   g +=
     '<path d="M1.9 -26.3H4 M1.9 -32.4H4 M1.6 -42.3L3.52 -35.68H6.09 M7 -40.72L9 -38.05H11" stroke="#d5b881" stroke-width=".072" fill="none"/>'

@@ -4,7 +4,7 @@ import { door } from '../src/cellar-plan.js'
 
 // Keep the street, ground floor and cellar at one scale and bearing.
 export function routeSheet() {
-  const x0 = 330,
+  const x0 = 715,
     y0 = 692,
     scale = 10.18
   const serif = "'Yu Mincho','Hiragino Mincho ProN','Noto Serif CJK JP',serif"
@@ -26,7 +26,7 @@ export function routeSheet() {
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" viewBox="0 0 1080 1500" width="1080" height="1500" role="img" aria-labelledby="title desc">
   <title id="title">シャキ城　村から地下牢までの推定経路</title>
-  <desc id="desc">右下の坂を上って角の大門を通り、水盤の脇から一階の回廊へ。中庭を左に見ながら進み、奥で左に曲がって階段へ。階段下の通路の右手に牢屋の扉があります。</desc>
+  <desc id="desc">左下の坂を上って南西の大門を通り、水盤の脇から一階の回廊へ。中庭を左手に見ながら南、東、北の回廊を通って階段へ。階段下の通路の右手に牢屋の扉があります。</desc>
   <defs>
     <radialGradient id="bg" cx=".48" cy=".41" r=".68"><stop stop-color="#353329"/><stop offset="1" stop-color="#141610"/></radialGradient>
     <pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse" x="36" y="20">
@@ -40,39 +40,44 @@ export function routeSheet() {
   <g font-family="'Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans CJK JP',sans-serif" fill="#f6ecd6">
     <text x="68" y="61" font-family="Georgia,serif" font-size="17" letter-spacing="5" fill="#e7c382">SHAKI CASTLE</text>
     <text x="64" y="111" font-family="${serif}" font-size="42" letter-spacing="2">村からシャキ城の地下牢へ</text>
-    <path d="M772 96H838" fill="none" stroke="#ffcf82" stroke-width="4" stroke-dasharray="6 8" stroke-linecap="round"/>
-    <text x="858" y="104" font-size="22" fill="#f7db9b">推定経路</text>
+    <path d="M707 96H773" fill="none" stroke="#ffcf82" stroke-width="4" stroke-dasharray="6 8" stroke-linecap="round"/>
+    <text x="793" y="104" font-size="22" fill="#f7db9b">推定経路</text>
+    <g transform="translate(980 93)" fill="#ffdf9f">
+      <text y="-25" text-anchor="middle" font-family="Georgia,serif" font-size="19">N</text>
+      <circle r="21" fill="none" stroke="#c7a76c"/>
+      <path d="M0 -17 L9 13 0 8 -9 13Z"/>
+    </g>
     <g transform="translate(${x0} ${y0}) scale(${scale})" stroke-width=".16" stroke-linejoin="round" stroke-linecap="round" fill="none">
       ${overviewMarkup(false, true)}
     </g>
-    <text x="330" y="700" text-anchor="middle" font-size="22" font-family="${serif}">中庭</text>
-    ${leader([door.x, door.z], 208, 243, '牢屋の扉', 'end')}
-    ${leader([0, -31.4], 208, 368, '地下通路', 'end')}
-    ${leader([0, -24.6], 465, 413, '地下への階段')}
-    ${caption(669, 206, '03', '地下牢', [
+    <text x="${x0}" y="700" text-anchor="middle" font-size="22" font-family="${serif}">中庭</text>
+    ${leader([door.x, door.z], 559, 243, '牢屋の扉', 'end')}
+    ${leader([0, -31.4], 559, 368, '地下通路', 'end')}
+    ${leader([0, -24.6], 838, 416, '地下への階段')}
+    ${caption(80, 206, '03', '地下牢', [
       '階段を下りて通路を直進。',
       '右手の扉の覗き穴から、左側に',
       '牢の格子、右側に看守の机と',
       '椅子が見えます。',
     ])}
-    ${caption(609, 544, '02', '一階の回廊', [
+    ${caption(80, 540, '02', '一階の回廊', [
       '水盤の脇を抜け、アーチの先を右へ。',
-      '中庭を左に見て一階の回廊を進み、',
-      '奥の角で左に曲がります。',
+      '中庭を左手に南側の回廊を進み、',
+      '南東と北東の角で左に曲がります。',
     ])}
-    ${leader([16, 8], 673, 764, '石のアーチが続く回廊')}
-    ${leader(worldPoint(basin.x, basin.z), 705, 893, '大門の間の水盤')}
-    ${leader(worldPoint(wicket.x, wicket.z), 392, 1009, 'くぐり戸', 'end')}
-    ${leader(worldPoint(well.x, well.z), 844, 1029, '石造りの井戸')}
-    ${caption(76, 1106, '01', '角の大門', [
-      '右下のオルコ村の坂道から出発。',
+    ${leader([-9, 20], 393, 812, '南側の石の回廊', 'end')}
+    ${leader(worldPoint(basin.x, basin.z), 645, 978, '大門の間の水盤')}
+    ${leader(worldPoint(wicket.x, wicket.z), 290, 938, 'くぐり戸', 'end')}
+    ${leader(worldPoint(well.x, well.z), 461, 1181, '石造りの井戸')}
+    ${caption(645, 1106, '01', '南西の大門', [
+      '左下のオルコ村の坂道から出発。',
       '井戸を右に見て石段を上り、大門の',
       '左寄りにあるくぐり戸から入ります。',
     ])}
-    ${leader(path[0], 645, 1307, 'オルコ村の坂道', 'end')}
+    ${leader(path[0], 405, 1307, 'オルコ村の坂道')}
     <g font-size="20" fill="#e0d4b8">
-      <text x="66" y="1410">TBSのロケ地写真、撮影時の公開写真、視聴時の記憶をもとに作成した非公式の図です。</text>
-      <text x="66" y="1446">ロケ地をつなぐ距離、城内の曲がり方、地下階段の位置と牢の配置は推定です。</text>
+      <text x="66" y="1410">玄関の位置はシェキ歴史地区の世界遺産推薦書（2017年、33頁、図2.11）を参照しました。</text>
+      <text x="66" y="1446">北は散策マップの上方向です。村からの距離、城内の経路、地下階段と牢の配置は推定です。</text>
     </g>
   </g>
 </svg>\n`

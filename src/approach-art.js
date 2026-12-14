@@ -17,7 +17,20 @@ import {
 // Draw the approach aligned with the street. Rotate it into its real position
 // on the court plan. Both drawings and the walk share the same waypoints.
 export const entranceView = { w: 36, h: 48, cx: 0, cz: 49 }
-export const courtView = { w: 51, h: 62, cx: 5, cz: 6 }
+export const courtView = { w: 51, h: 62, cx: -5, cz: 6 }
+export const overviewView = { w: 94, h: 124, cx: -17.5, cz: 6 }
+const gateDegrees = (corner.angle * 180) / Math.PI
+const gateTransform = `translate(${corner.x} ${corner.z}) rotate(${-gateDegrees}) translate(0 ${-corner.join})`
+
+// Only the close-up of the street is rotated to face the gate.
+function northMark(x, z, scale, angle = 0) {
+  return `<g transform="translate(${x} ${z}) scale(${scale})" fill="#ffe1aa" stroke="none">
+    <circle r="2.06" stroke="#beaa7c" stroke-width=".1" fill="none"/>
+    <path transform="rotate(${(angle * 180) / Math.PI})" d="M0 -1.68 L.86 1.32 0 .78 -.86 1.32Z"/>
+    <text x="${3.25 * Math.sin(angle)}" y="${0.52 - 3.25 * Math.cos(angle)}" font-size="1.98" font-family="Georgia,serif" text-anchor="middle">N</text>
+  </g>`
+}
+
 function routeMarkup(points) {
   const [x, z] = points.at(-1)
   return `<g stroke="#ffcd76" stroke-width=".33">
@@ -25,10 +38,9 @@ function routeMarkup(points) {
     <path d="M-0.75 1L0 0 .75 1" transform="translate(${x} ${z})"/></g>`
 }
 function cornerMarkup() {
-  const { x, z, angle, join } = corner
   const points = [exteriorPath.at(-1), ...vestibulePath].map(([u, v]) => worldPoint(u, v))
   return (
-    `<g transform="translate(${x} ${z}) rotate(${(-angle * 180) / Math.PI}) translate(0 ${-join})">
+    `<g transform="${gateTransform}">
     <path d="M-2.82 17L-1.56 19V22H-4.9V29.76H4.9V22H1.56V19L2.82 17" fill="#615843"/>
     <circle cx="0" cy="${basin.z}" r="${basin.r}" fill="#325056" stroke-width=".25"/>
     ${rect(wicket.x - wicket.width / 2, wicket.z - 0.37, wicket.width, 0.74, '#ba9762')}
@@ -62,6 +74,7 @@ export function exteriorMarkup(sheet = false) {
   if (sheet) return g + routeMarkup(exteriorPath)
   return (
     g +
+    northMark(-12.8, 30.45, 1, corner.angle) +
     `<g fill="#f7e7c6" stroke="none" font-size="1.6">
       <text x="1.4" y="28.1">城内へ</text><text x="3.8" y="34.2">石段</text>
     </g>` +
@@ -72,7 +85,7 @@ export function exteriorMarkup(sheet = false) {
 function rect(x, z, w, h, fill = 'none', stroke = '#d8c296') {
   return `<rect x="${+x.toFixed(3)}" y="${+z.toFixed(3)}" width="${+w.toFixed(3)}" height="${+h.toFixed(3)}" fill="${fill}" stroke="${stroke}"/>`
 }
-export function galleryMarkup(level) {
+export function galleryMarkup(level, overview = false) {
   let g = ''
   const steps = (x, z) =>
     Array.from({ length: 13 }, (_, i) => rect(x, z + i * 0.57, 2.3, 0.57, '#756448')).join('')
@@ -95,15 +108,15 @@ export function galleryMarkup(level) {
     g += rect(-1.45, -23.45, 2.9, 1.5, '#8a7955') + cornerMarkup()
   }
 
+  if (level === 1 && !overview) g += northMark(-24.36, -16.3, 1.45)
   return g
 }
 
-export const overviewView = { w: 93, h: 124, cx: 20, cz: 6 }
 export function overviewMarkup(opened = false, print = false) {
-  const { x, z, angle, join } = corner
+  const [roadX, roadZ] = worldPoint(wicket.x, 55)
   const points = path.map((pair) => pair.map((n) => +n.toFixed(3))).join(' ')
-  return `<g transform="translate(${x} ${z}) rotate(${(-angle * 180) / Math.PI}) translate(0 ${-join})">${exteriorMarkup(true)}</g>
-      ${galleryMarkup(1)}
+  return `<g transform="${gateTransform}">${exteriorMarkup(true)}</g>
+      ${galleryMarkup(1, true)}
       ${planMarkup(false, opened, true)}
       <polyline points="${points}" fill="none" stroke="#41311d" stroke-width="${print ? 0.55 : 1.18}"/>
       <polyline points="${points}" fill="none" stroke="#ffcf82" stroke-width="${print ? 0.33 : 0.77}" stroke-dasharray="${print ? '.54 .68' : '.87 1.21'}"/>
@@ -111,8 +124,8 @@ export function overviewMarkup(opened = false, print = false) {
         <path d="M-.82 -42L1.25 -43.2 -.82 -44.4 -.37 -43.2Z"/>
         <path d="M-1.1 -33L0 -35 1.1 -33 0 -33.4Z"/>
         <path d="M14.9 0L16 -2 17.1 0 16 -.4Z"/>
+        <path d="M-1.1 18.9L1.1 20 -1.1 21.1 -.7 20Z"/>
         <path d="M9 -21.2L7 -20.1 9 -19 8.6 -20.1Z"/>
-        <path d="M0 -1.3L1.1 .85 0 .48 -1.1 .85Z" transform="translate(36 41.1) rotate(-45)"/>
-      </g>
-`
+        <path d="M0 -1.3L1.1 .85 0 .48 -1.1 .85Z" transform="translate(${roadX} ${roadZ}) rotate(${-gateDegrees})"/>
+      </g>${print ? '' : northMark(-51, -39, 2.44)}`
 }
