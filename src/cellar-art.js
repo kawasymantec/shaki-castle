@@ -1,4 +1,16 @@
-import { rooms, cells, chamber, walls, jambs, route, door, openDoor, desk, seat } from './cellar-plan.js'
+import {
+  rooms,
+  cells,
+  chamber,
+  clerestory,
+  walls,
+  jambs,
+  route,
+  door,
+  openDoor,
+  desk,
+  seat,
+} from './cellar-plan.js'
 
 import { jailAngle, jailLocal, bend, arc, tunnelHalf } from './descent-plan.js'
 export const basementView = { w: 32, h: 23, cx: 12.3, cz: -40.6 }
@@ -25,6 +37,7 @@ export function planMarkup(print = false, opened = false, overview = false) {
     </g>`
   }
   for (const r of walls) g += box(r, wall)
+  g += box({ ...clerestory, d: 0.34 }, '#b4edff')
   for (const r of jambs) g += box(r, '#ddc8a1')
   for (const { bars } of cells) {
     g += box(bars, '#e7d0a0')
@@ -44,6 +57,8 @@ export function planMarkup(print = false, opened = false, overview = false) {
   const angle = (jailAngle * 180) / Math.PI
   g += `<g transform="translate(-1.74 -48.7) rotate(${angle})"><path d="M0 -1.18L.62 .86 0 .52 -.62 .86Z" fill="#edcd8d"/></g>`
   g += label(-1.74 + Math.sin(jailAngle) * 1.78, -48.38 - Math.cos(jailAngle) * 1.78, 'N', 0.86)
+  g += label(-1.78, -44.95, '高窓', 0.87, '#b4edff')
+  g += `<path d="M-.75 -45.35L${clerestory.x} ${clerestory.z}" stroke="#b4edff" stroke-width=".075"/>`
   g += label(7.74, -32.14, '右へ約30°', 1)
   g +=
     '<path d="M1.6 -32.94L3.12 -32.4H4.51 M1.6 -42.3L3.52 -35.68H6.09 M7 -40.72L9 -38.05H11" stroke="#d5b881" stroke-width=".072" fill="none"/>'

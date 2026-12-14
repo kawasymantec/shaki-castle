@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createNightVision } from '../src/night-vision.js'
 import {
   player as p,
   move,
@@ -112,8 +113,12 @@ assert.equal(bob(0, 0.06), 0)
 assert.equal(bob(0, 1), 0)
 equal(bob(quarter, 0.05), 0.011)
 assert.equal(bob(0, 0.01, true), 0)
+const vision = createNightVision()
 for (const x of [...places, ...watchViews, ...descentDetails, watchEntrance]) {
   teleport(x)
+  vision.update(p, 0, true)
+  assert.equal(vision.night, Number(['dark', 'elbow', 'bend', 'corridor'].includes(x.id)), x.id)
+  assert.equal(vision.flare, 0, 'Teleport must not fire an exposure transition')
   assert.equal(currentLevel(), x.level)
   move(0.01, 0)
   equal(p.x, x.x + 0.01)
@@ -348,7 +353,7 @@ go('gate')
 const [a, b] = pushAt(basin.x, basin.z)
 assert.ok(Math.hypot(a - basin.x, b - basin.z) > basin.r, 'the fountain has to be walked around')
 for (const dt of [1 / 60, 0.21]) {
-  startTour(dt === 0.21)
+  startTour(dt === 0.21 ? 'village' : 'entrance')
   const sequence = []
   for (let t = 0; t < 110 && tour.active; t += dt) {
     const { x, z } = p
@@ -377,16 +382,39 @@ for (const dt of [1 / 60, 0.21]) {
   equal(jailLocal(p.x, p.z)[1], door.z)
   equal(p.floor, jailY)
 }
-startTour(true)
+startTour('village')
 go('stairs')
 assert.ok(!tour.active)
-startTour(false, true)
+startTour('stairs')
 for (let t = 0; t < 40 && tour.active; t += 0.05) {
   const before = p.yaw
   advanceTour(0.05)
   assert.ok(Math.abs(p.yaw - before) < 0.12, 'No camera jumps on either turn')
 }
 assert.ok(!tour.active && byDoor() && doubleDoor.open)
+// Both the normal and the slow software clocks must pass through a
+// single bright interval and settle before the camera turns to the door.
+for (const dt of [1 / 60, 0.21]) {
+  startTour('landing')
+  vision.update(p, 0, true)
+  let flashes = 0,
+    peak = 0,
+    dark = false
+  for (let i = 0; i * dt < 25 && tour.active; i++) {
+    advanceTour(dt)
+    const before = vision.flare
+    vision.update(p, dt)
+    if (p.x > foot) equal(vision.night, 0)
+    if (vision.night === 1) dark = true
+    if (vision.flare > 0 && !before) {
+      assert.ok(dark && placeName() === '地下通路')
+      flashes++
+    }
+    peak = Math.max(peak, vision.flare)
+    if (byDoor()) equal(vision.night + vision.flare, 0)
+  }
+  assert.ok(!tour.active && byDoor() && flashes === 1 && peak > 0.9)
+}
 go('stairs')
 const northBays = wings.find((w) => w.name === 'north').bays
 equal(axis, northBays[northBays.findIndex((b) => b.landing) + 1].center)
@@ -464,6 +492,31 @@ function jailMove(dx, dz) {
     s = Math.sin(jailAngle)
   move(c * dx + s * dz, c * dz - s * dx)
 }
+// Walk up to the bright arch. The exposure should recover while standing
+// still and never oscillate if the player takes a single step backwards.
+vision.update(p, 0, true)
+const along = (distance, dt) => {
+  jailWalk(route[0][0], door.z + distance)
+  vision.update(p, dt)
+}
+along(4.5, 0.1)
+equal(vision.night, 1)
+along(4.1, 0.1)
+assert.ok(vision.flare > 0)
+for (let i = 0; i < 10; i++) vision.update(p, 0.1)
+assert.ok(!vision.update(p, 0.1))
+equal(vision.flare + vision.night, 0)
+for (const d of [4.6, 4.1, 4.6]) {
+  along(d, 0.1)
+  equal(vision.flare + vision.night, 0)
+}
+for (const d of [6, 6.4, 6.9]) along(d, 0.1)
+equal(vision.night, 1)
+equal(vision.flare, 0)
+// Sprint straight at the window. The peephole must be in normal colour.
+for (let i = 1; i <= 6; i++) along(6.9 - i * 5.4 * 0.21, 0.21)
+equal(vision.flare + vision.night, 0)
+console.log('Night vision, high window, stationary exposure, backtracking and sprint passed.')
 // Follow the complete path on foot. Test both sides of the swinging door.
 jailWalk(...route[0])
 equal(p.floor, jailY)

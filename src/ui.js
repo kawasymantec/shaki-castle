@@ -255,19 +255,22 @@ function floorPlan(level) {
     '</svg>' +
     pins +
     '</div>'
+  const walk = {
+    0: ['landing', '踊り場から自動で歩く'],
+    4: ['village', '村から自動で歩く'],
+    5: ['stairs', '両開き扉から自動で歩く'],
+  }[level]
   $('#places').innerHTML =
     links +
     (here ? '<div class="legend"><i></i>現在地</div>' : '') +
     (level === 2
       ? ''
       : '<div class="legend route">' + (cellar ? '奥への道順' : '地下牢への道順') + '</div>') +
-    (overview || level === 5
-      ? '<button id="fromVillage">' + (overview ? '村' : '両開き扉') + 'から自動で歩く</button>'
-      : '')
-  if (overview || level === 5)
+    (walk ? '<button id="fromVillage">' + walk[1] + '</button>' : '')
+  if (walk)
     $('#fromVillage').onclick = () => {
       map.close()
-      startTour(overview, !overview)
+      startTour(walk[0])
       state.instant = state.moved = true
       dismiss()
     }
@@ -301,7 +304,7 @@ export function initUI(setWater) {
   const water = $('#fillPool')
   water.onchange = () => {
     setWater(water.checked)
-    state.moved = state.instant = true
+    state.moved = true
   }
   if (water.checked) setWater(true)
   const options = all('#quality button')
@@ -309,7 +312,7 @@ export function initUI(setWater) {
     if (!options.some((b) => b.dataset.quality === value)) return
     state.quality = value
     for (const btn of options) btn.setAttribute('aria-pressed', btn.dataset.quality === value)
-    state.moved = state.instant = true
+    state.moved = true
   }
   const key = 'shaki-quality'
   // Local storage can be unavailable in private browsers or file previews.
@@ -328,7 +331,7 @@ export function initUI(setWater) {
   $('#tourBtn').onclick = () => {
     if (tour.active) tour.active = false
     else {
-      startTour(localPoint(player.x, player.z)[1] >= street.start)
+      startTour(localPoint(player.x, player.z)[1] >= street.start ? 'village' : 'entrance')
       state.instant = true
     }
     reset()
@@ -471,6 +474,7 @@ export function initUI(setWater) {
     const links = new Map([
       ['tour', 'village'],
       ['descent', 'stairs'],
+      ['night-vision', 'landing'],
       ['descent-map', 'fork'],
       ['entry-map', 'entrance'],
       ['route-map', 'village'],
@@ -483,8 +487,8 @@ export function initUI(setWater) {
     if (guide.open) guide.close()
     if (map.open) map.close()
     reset()
-    if (hash === 'tour' || hash === 'descent') {
-      startTour(hash === 'tour', hash === 'descent')
+    if (hash === 'tour' || hash === 'descent' || hash === 'night-vision') {
+      startTour(id)
       dismiss()
     } else teleport(place)
     if (hash === 'peek') peek()

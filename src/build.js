@@ -1,4 +1,5 @@
 import { jailLocal, jailAngle, jailOrigin } from './descent-plan.js'
+import { clerestory, jailY } from './cellar-plan.js'
 import { halfWidth, halfLength } from './court-plan.js'
 import * as T from 'three'
 import { diffuse } from './diffuse.js'
@@ -172,6 +173,7 @@ export async function loadMaterials(compact) {
   surface('stone', 2, { map: mats.rock.map, color: 0xccbda0, roughness: 0.84 })
   surface('shade', 1, { color: 0x110b08 })
   surface('lit', 1, { color: 0xffdda1, emissive: 0xffaf54 })
+  surface('skylight', 1, { color: 0x000000, emissive: 0xcceaff })
   surface('glass', 0.36, { side: T.DoubleSide, color: 0x43271d, emissive: 0xfe7623 })
   await Promise.all(
     ['pave', 'flag'].map(async (name) => {
@@ -431,6 +433,27 @@ export function post(m, x, y, z, r, h, r2 = r, n = 10, tint = 1, caps = true) {
       )
     }
 }
+// Bake cool spill into the passage, threshold and door. The window casts
+// its two bars across the flags. The existing sky light scales it at dusk.
+function windowLight(x, y, z, color, t) {
+  const [u, v] = jailLocal(x, z)
+  const across = u - clerestory.x,
+    along = v - clerestory.z
+  if (abs(across) > 0.95 || along > 8 || along < -0.2) return
+  const height = y - jailY
+  let spill = 15 * Math.exp(-0.44 * along - 0.45 * abs(height - 1.92)) * clamp((8 - along) / 2)
+  if (height < 0.06) {
+    const dx = abs(across - clerestory.drift * along)
+    const pool =
+      clamp((clerestory.w / 2 + 0.06 - dx) / 0.14) * clamp((0.52 - abs(along - clerestory.reach)) / 0.26)
+    const bars = clamp(abs(dx - clerestory.w / 6) / 0.067)
+    spill += 28 * pool * (0.13 + 0.87 * bars)
+  }
+  color[t] *= 1 + 0.56 * spill
+  color[t + 1] *= 1 + 1.35 * spill
+  color[t + 2] *= 1 + 2.36 * spill
+}
+
 export function finish() {
   // Only lanterns within four metres can contribute to a vertex. Precompute
   // the candidates for each four-metre cell instead of visiting every lamp.
@@ -502,6 +525,7 @@ export function finish() {
       if (name === 'iron' && dungeon)
         shade = b.zone === 'cellar' || b.zone === 'panel' || z < -30 ? 0.67 : 1.91
       if (name !== 'lit') for (let k = 0; k < 3; k++) b.color[t + k] *= shade
+      if (b.zone === 'cellar' || b.zone === 'panel') windowLight(x, y, z, b.color, t)
       let energy = 0
       for (const a of nearby.get(bucket(x, z)) ?? empty) {
         const dx = a[0] - x,
@@ -529,7 +553,7 @@ export function finish() {
     let quick = material
     // The reduced shader expects world-space vertices. Keep the animated
     // door on the regular material so its hinge also works in light mode.
-    if (!moving[b.zone] && !['pave', 'flag', 'tile', 'lit', 'glass'].includes(name)) {
+    if (!moving[b.zone] && !['pave', 'flag', 'tile', 'lit', 'glass', 'skylight'].includes(name)) {
       if (!simple.has(material)) simple.set(material, diffuse(material, scene.fog, glow))
       quick = simple.get(material)
     }

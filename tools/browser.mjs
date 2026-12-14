@@ -131,6 +131,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#area').textContent === '踊り場')
   await click('#mapBtn')
   await click('[data-floor="0"]')
+  assert.equal(await page.locator('#fromVillage').innerText(), '踊り場から自動で歩く')
   await click('#places [data-to="corridor"]')
   await frame('corridor')
   await page.keyboard.down('w')

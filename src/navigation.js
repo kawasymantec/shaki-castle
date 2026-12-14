@@ -182,6 +182,7 @@ export const descentViews = [
   },
 ]
 export const descentDetails = [
+  prisonView('window', '明かり取りの窓', passageX, door.z + 1.55, 0, 0.055),
   { id: 'colonnade', level: 5, title: '地下への柱廊', x: axis, z: gate.z - 1.11, yaw: 0, pitch: -0.038 },
   { id: 'left', level: 5, title: '左の下り階段', x: axis, z: junction, yaw: -PI / 2, pitch: -0.34 },
   {
@@ -488,10 +489,9 @@ function ease(t) {
   const f = clamp(t)
   return f * f * (3 - 2 * f)
 }
-export function startTour(fromVillage = false, fromGate = false) {
-  const start = fromGate ? 'stairs' : fromVillage ? 'village' : 'entrance'
+export function startTour(start = 'entrance') {
   teleport(places.find((d) => d.id === start))
-  tour.segment = fromGate ? path.findIndex(([x, z]) => x === axis && z === -galleryZ) : fromVillage ? 0 : 1
+  tour.segment = path.findIndex(([x, z]) => x === player.x && z === player.z)
   tour.start = tour.distance = lengths[tour.segment]
   tour.active = true
 }
@@ -539,7 +539,8 @@ export function advanceTour(dt) {
   if (p.z < -18.6 || p.floor < -3) {
     const drop = p.floor - floorHeight(x2, z2)
     const slope = Number.isFinite(drop) ? clamp(drop / 1.3) : 0
-    p.pitch = -0.086 - 0.32 * slope
+    const glanceAtWindow = ease((9 - remaining) / 5) * (1 - facingDoor)
+    p.pitch = -0.086 - 0.32 * slope + 0.16 * glanceAtWindow
     return
   }
   // Look up to the portal before crossing the vestibule.

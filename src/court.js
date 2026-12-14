@@ -1,4 +1,4 @@
-import { wings, flight, gallery, supports, passages, entryBay, mouth, halfWidth } from './court-plan.js'
+import { wings, flight, gallery, supports, passages, entryBay, mouth, halfWidth, low } from './court-plan.js'
 import { entry as cellarEntry } from './descent-plan.js'
 import { corner } from './approach-plan.js'
 import { watchBay, room } from './watch-plan.js'
@@ -21,8 +21,8 @@ import {
   post,
   floor,
 } from './build.js'
-export const low = 0.36,
-  step = 3.46,
+export { low }
+export const step = 3.46,
   high = low + step
 const top = high + step
 const side = [-1, 1]

@@ -50,6 +50,7 @@ export function light(hour, renderer, interval, outside = false) {
   scene.fog.density = 0.00465 + warm * 0.0035
   glow.value = 0.035 + (1 - day) * 1.9 + warm * 0.65
   mats.lit.emissiveIntensity = 1.66 * glow.value + 0.18
+  mats.skylight.emissiveIntensity = 1.05 + 5.99 * day
   mats.glass.emissiveIntensity = glow.value * 0.335
   setSun(sun, hemi)
   sun.position.add(sun.target.position)

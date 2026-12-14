@@ -5,7 +5,7 @@ import { planMarkup } from '../src/cellar-art.js'
 export function cellarSheet() {
   return `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" viewBox="0 0 960 1410" width="960" height="1410" role="img" aria-labelledby="title desc">
   <title id="title">シャキ城　地下への道順と牢の推定図</title>
-  <desc id="desc">北側回廊の両開き扉を抜けて柱廊の先を左へ。途中に踊り場がある階段を下り、暗い通路の突き当たりを左折。その先で右に約30度曲がり、右手の覗き穴付きの扉から地下牢へ。入室時の左に牢が五室、右に看守の机と椅子。第20話と視聴者の記憶をもとにした非公式の推定図。</desc>
+  <desc id="desc">北側回廊の両開き扉を抜けて柱廊の先を左へ。踊り場がある階段を下り、暗視で通路を進んで突き当たりを左折。その先で右に約30度曲がり、奥の高窓の手前で通常の映像に戻る。右手の扉から地下牢へ入ると左に牢が五室、右に看守の机と椅子。第20話と視聴者の記憶をもとにした非公式の推定図。</desc>
   <defs>
     <radialGradient id="bg" cx=".53" cy=".38" r=".74">
       <stop stop-color="#2d2d25"/><stop offset="1" stop-color="#141510"/>

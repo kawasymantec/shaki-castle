@@ -8,6 +8,8 @@
 
 [中庭から歩く](https://kawasymantec.github.io/shaki-castle/#garden)　·　[地下通路から歩く](https://kawasymantec.github.io/shaki-castle/#corridor)　·　[扉から覗く](https://kawasymantec.github.io/shaki-castle/#peek)　·　[地下の見取り図を開く](https://kawasymantec.github.io/shaki-castle/#cellar-map)　·　[図だけを見る（SVG）](https://kawasymantec.github.io/shaki-castle/cellar.svg)
 
+[踊り場から暗視の区間を自動で歩く](https://kawasymantec.github.io/shaki-castle/#night-vision)　·　[階段下の暗視カメラ](https://kawasymantec.github.io/shaki-castle/#dark)　·　[牢屋前の高窓](https://kawasymantec.github.io/shaki-castle/#window)
+
 [![夕暮れの中庭と石の回廊](./courtyard.jpg)](https://kawasymantec.github.io/shaki-castle/#garden)
 
 [南側回廊の監視室の前から歩く](https://kawasymantec.github.io/shaki-castle/#watchdoor)　·　[室内を見渡す](https://kawasymantec.github.io/shaki-castle/#watch)　·　[モニターを見る](https://kawasymantec.github.io/shaki-castle/#monitor)
@@ -24,7 +26,8 @@ WebGL 2 対応のブラウザーで開いてください。スマートフォン
 - ブラウザーが標準配列として認識するゲームパッドでは、左スティックで移動し、右で見回せます。
 - M または「見取り図」で階を選び、場所の名前か番号を押すと移動します。水色の矢印は現在地と視線の向きです。金色の点線は散策用の経路です。
 - 一階の「地下への両開き扉」を E か画面のボタンで開け、左右の柱を4本過ぎると分岐です。右は行き止まり。正面には下り階段と脇の通路があります。地下牢へは左の階段を下ります。踊り場の左手には小部屋があります。
-- 階段下の細い通路は照明がありません。突き当たりを左折し、その先で道なりに緩く右へ曲がってください。しばらく進むと右手に[覗き穴付きの扉](https://kawasymantec.github.io/shaki-castle/#door)があります。
+- 左の階段を下り切ると、照明のない細い通路で自動的に緑色の暗視映像に切り替わります。突き当たりを左折し、その先で緩く右へ曲がってください。
+- 通路の奥にある高窓に近づくと、一瞬白飛びして通常の映像に戻ります。右手が[覗き穴付きの扉](https://kawasymantec.github.io/shaki-castle/#door)です。引き返すと暗い区間で再び暗視に切り替わります。見取り図の「地下牢」から「踊り場から自動で歩く」を選ぶと、この区間を通って扉まで歩きます。
 - 扉の前で「覗く」（F）を選ぶと、覗き穴に視点が合います。「扉を開ける」（E）を押して前進すると、左手に5室の牢、右の壁沿いに看守の机と椅子が見えます。扉の動く範囲から離れると、同じキーで閉められます。見取り図から室内に直接移動した場合は扉が開いています。
 - [水盤のテラス](https://kawasymantec.github.io/shaki-castle/#water)から中央の小道をまっすぐ進むと、大木の間の石階段で二階へ上がれます。[北のバルコニー](https://kawasymantec.github.io/shaki-castle/#north)からは庭と水盤を一望できます。
 - 中庭の水盤は初期状態で石底と内側の段が見えます。右上の「？」を開き「水を張る」を選ぶと、水面に回廊が映ります。
@@ -142,6 +145,8 @@ WebGL 2 対応のブラウザーで開いてください。スマートフォン
 **推定した点**　公開資料からは間取り全体を確認できませんでした。柱は左右4本ずつ、左の階段と踊り場は幅約1.67メートル、正面の階段は幅約1.47メートルです。階段下の通路幅は約1.3メートル、階段下から扉までの道のりは約24メートルとし、左手の牢は5室にしました。正面の階段とその脇の通路は暗がりまで歩けます。先の部屋や行き先は設定していません。牢の総数、和田の牢の位置、方角、寸法、階段の位置、奥への経路は推定です。室内を歩けるように各牢の格子の一部を開けており、人物は配置していません。
 
 ### 光と音
+
+階段下の暗視と突き当たりの高窓は視聴者の記憶に基づきます。窓の寸法、暗視の色、露出が戻るタイミングはこの作品の演出です。[暗視の切り替え](src/night-vision.js)は位置と経過時間で制御し、光の筋と暗視映像は[既存の画面合成処理](src/post.js)で描画します。
 
 太陽の方位や時刻は演出用です。水面は反射用カメラで描画し、太陽光による影のほか、頂点ごとに計算したランプの光、スクリーン空間の遮蔽や光の散乱を合成しています。環境音は Web Audio で生成します。GPU によるハードウェアアクセラレーション推奨です。軽量モードでは一部の面の光を頂点ごとに計算します。
 

@@ -1,20 +1,49 @@
 import * as T from 'three'
 import { direction, sunset } from './light.js'
+import { daylight } from './garden.js'
+import { clerestory, jailY } from './cellar-plan.js'
+import { jailAngle, jailPoint } from './descent-plan.js'
 export function compositor(renderer, scene, camera) {
   // Reuse one colour/depth pair across all input states.
+  const hdr = renderer.extensions.has('EXT_color_buffer_float')
   const rt = new T.WebGLRenderTarget(1, 1, {
-    type: renderer.extensions.has('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType,
+    type: hdr ? T.HalfFloatType : T.UnsignedByteType,
+    // sRGB storage preserves much finer steps near black on 8-bit devices.
+    colorSpace: hdr ? T.NoColorSpace : T.SRGBColorSpace,
     depthTexture: new T.DepthTexture(1, 1),
   })
   const solar = new T.Vector3(),
     pixel = new T.Vector2(),
     lens = new T.Vector2()
+  const [wx, wz] = jailPoint(clerestory.x, clerestory.z)
+  const height = (clerestory.sill + clerestory.top) / 2
+  const windowCenter = new T.Vector3(wx, jailY + height, wz)
+  const aperture = new T.Vector3()
+  // Shear the view into the shaft's frame. The window becomes a box
+  // extending to the patch of light baked into the floor.
+  const toBeam = new T.Matrix4()
+  toBeam.elements[8] = -clerestory.drift
+  toBeam.elements[9] = height / clerestory.reach
+  toBeam.multiply(new T.Matrix4().makeRotationY(-jailAngle))
+  toBeam.multiply(new T.Matrix4().makeTranslation(-wx, -windowCenter.y, -wz))
+  const viewToBeam = new T.Matrix4()
+  const beamBounds = new T.Box3(
+    new T.Vector3(-clerestory.w / 2, clerestory.sill - height, 0),
+    new T.Vector3(clerestory.w / 2, clerestory.top - height, 4),
+  ).applyMatrix4(toBeam.clone().invert())
   const pass = new T.Scene(),
     ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const shader = new T.ShaderMaterial({
     uniforms: {
       solar: { value: solar },
       sunset,
+      daylight,
+      aperture: { value: aperture },
+      viewToBeam: { value: viewToBeam },
+      windowSize: { value: new T.Vector2(clerestory.w, clerestory.top - clerestory.sill) },
+      inPassage: { value: false },
+      night: { value: 0 },
+      flare: { value: 0 },
       effects: { value: 1 },
       depth: { value: null },
       screen: { value: null },
@@ -30,10 +59,12 @@ export function compositor(renderer, scene, camera) {
     fragmentShader: `
       varying vec2 st;
       uniform sampler2D depth,screen;
-      uniform vec2 pixel,lens;
+      uniform vec2 pixel,lens,windowSize;
+      uniform bool inPassage;
+      uniform mat4 viewToBeam;
       uniform int effects;
-      uniform vec3 solar;
-      uniform float sunset;
+      uniform vec3 solar,aperture;
+      uniform float sunset,daylight,night,flare;
       float noise(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
       vec3 pos(vec2 uv){
         float z=.05/(1.-.99984375*texture2D(depth,uv).x);
@@ -42,6 +73,40 @@ export function compositor(renderer, scene, camera) {
       vec3 edge(vec3 p,vec2 delta){
         vec3 a=pos(st+delta)-p,b=p-pos(st-delta);
         return abs(a.z)<abs(b.z)?a:b;
+      }
+      vec3 phosphor(float signal,vec3 p){
+        // Centre-weighted infrared gain. Keep nearby stone legible at
+        // either solar exposure, with falloff towards the distant arch.
+        vec2 lensUV=(st-.5)*2.;
+        float edgeLoss=dot(lensUV,lensUV);
+        float gain=mix(269.,134.,daylight)/(1.+.045*dot(p,p));
+        // Only the full material shader adds a constant to the lamp term.
+        float black=effects==0?0.:.0018;
+        float v=max(.0001,signal-black)*gain;
+        float value=pow(v/(.76+v),.77);
+        value*=1.23-.53*edgeLoss;
+        float grain=noise(gl_FragCoord.xy+17.3*noise(gl_FragCoord.yx));
+        value+=.094*(grain-.5)+.009*sin(gl_FragCoord.y*2.47);
+        value=clamp(value,0.,1.);
+        return vec3(.002,.018,.009)+vec3(.39,.98,.54)*value
+          +vec3(.63,.06,.46)*smoothstep(.58,1.,value);
+      }
+      // Clip the view ray to the lit air, stopping at the scene depth.
+      // One analytic intersection, no ray marching or extra render pass.
+      float shaft(vec3 p){
+        vec3 a=viewToBeam[3].xyz, d=mat3(viewToBeam)*p;
+        vec3 inv=1./mix(d,vec3(.00001),lessThan(abs(d),vec3(.00001)));
+        vec3 near=(vec3(-.5*windowSize,0.)-a)*inv;
+        vec3 far=(vec3(.5*windowSize,4.)-a)*inv;
+        vec3 lo=min(near,far),hi=max(near,far);
+        float enter=max(0.,max(lo.x,max(lo.y,lo.z)));
+        float leave=min(1.,min(hi.x,min(hi.y,hi.z)));
+        if(enter>=leave) return 0.;
+        vec3 mid=a+d*(enter+leave)*.5;
+        float width=abs(mid.x)/windowSize.x;
+        float bars=smoothstep(.012,.037+.029*mid.z,abs(width-1./6.));
+        float falloff=(1.-smoothstep(.35,.5,width))/(1.+mid.z*mid.z*.52);
+        return length(p)*(leave-enter)*falloff*(.32+.68*bars);
       }
       void main(){
         vec3 p=pos(st);
@@ -64,7 +129,7 @@ export function compositor(renderer, scene, camera) {
           c*=exp(-ao*4.6/float(count));
         }
         vec3 haze=vec3(0.);
-        if(effects>0)for(int j=0;j<4;j++){
+        if(effects>0&&aperture.z==0.)for(int j=0;j<4;j++){
           vec3 s=texture2D(screen,st+dir*(float(j)+1.)*.0075/lens).rgb;
           haze+=min(vec3(4.),max(vec3(0.),s-vec3(.74)));
           dir=mat2(-.73737,-.67549,.67549,-.73737)*dir;
@@ -89,17 +154,34 @@ export function compositor(renderer, scene, camera) {
             c+=vec3(1.,.49,.115)*k*.045;
           }
         }
+        // A small halo follows the real opening, even when the player
+        // looks off-axis. The depth test hides it behind masonry.
+        if(inPassage) c+=vec3(.64,.84,1.)*shaft(p)*(.014+.126*daylight);
+        float radius=length(st-.5)*1.8;
+        if(aperture.z>0. && -pos(aperture.xy).z>aperture.z-.42){
+          vec2 offset=2.*(st-aperture.xy)*lens;
+          radius=length(offset);
+          vec2 d=max(abs(offset)*aperture.z-windowSize*vec2(.4,.33),vec2(0.));
+          float halo=1./(1.+18.*dot(d,d));
+          c+=vec3(.55,.8,1.)*halo*(.04+.19*daylight+.094*night);
+        }
+        float signal=dot(c,vec3(.4,.48,.12));
         c=mix(vec3(dot(c,vec3(.25,.66,.09))),c,.99);
         c+=vec3(.003,.005,.008);
         c*=1.06-.38*dot(st-.5,st-.5);
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        if(night>0.) gl_FragColor.rgb=mix(gl_FragColor.rgb,phosphor(signal,p),night);
+        if(flare>0.){
+          float wash=flare*(.84+.51*(1.-smoothstep(.0,1.14,radius)));
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.986,1.,.98),min(1.,wash));
+        }
         gl_FragColor.rgb+=.009*(jitter-.5);
       }`,
   })
   pass.add(new T.Mesh(new T.PlaneGeometry(2, 2), shader))
-  return (quality) => {
+  return (quality, vision, frustum) => {
     const samples = quality.msaa ? 4 : 0
     if (rt.samples !== samples) {
       rt.dispose()
@@ -115,6 +197,24 @@ export function compositor(renderer, scene, camera) {
     lens.y = Math.tan((camera.fov * Math.PI) / 360)
     lens.x = lens.y * camera.aspect
     camera.updateMatrixWorld()
+    shader.uniforms.night.value = vision.night
+    shader.uniforms.flare.value = vision.flare
+    aperture.set(0, 0, 0)
+    const nearby =
+      camera.position.y < 0 &&
+      camera.position.distanceToSquared(windowCenter) < 15 ** 2 &&
+      frustum.intersectsBox(beamBounds)
+    shader.uniforms.inPassage.value = nearby
+    if (nearby) {
+      viewToBeam.multiplyMatrices(toBeam, camera.matrixWorld)
+      aperture.copy(windowCenter).applyMatrix4(camera.matrixWorldInverse)
+      const depth = -aperture.z
+      if (depth > 0.05) {
+        aperture.applyMatrix4(camera.projectionMatrix)
+        const visible = Math.abs(aperture.x) <= 1 && Math.abs(aperture.y) <= 1
+        aperture.set(0.5 + aperture.x * 0.5, 0.5 + aperture.y * 0.5, visible ? depth : 0)
+      } else aperture.set(0, 0, 0)
+    }
     solar.copy(direction.value).transformDirection(camera.matrixWorldInverse)
     const forward = -solar.z
     const sx = 0.5 + (0.5 * solar.x) / (lens.x * forward),

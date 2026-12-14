@@ -2,6 +2,7 @@ import { gateLeaves, approach } from './approach.js'
 import { pollen } from './air.js'
 import { crafts } from './crafts.js'
 import { compositor } from './post.js'
+import { createNightVision } from './night-vision.js'
 import { door, hingeZ, prisonRoom } from './cellar-plan.js'
 import { doorPanel, dungeon } from './cells.js'
 import { stairwell, descent, leaf } from './descent.js'
@@ -73,6 +74,7 @@ const wicketView = new T.Box3(
 const vp = new T.Matrix4(),
   frustum = new T.Frustum()
 const draw = compositor(renderer, scene, camera)
+const vision = createNightVision()
 const small = matchMedia('(pointer:coarse)').matches
 const compact = slow || small
 const quality = createQuality(slow, small)
@@ -100,7 +102,7 @@ function resize() {
   camera.aspect = innerWidth / innerHeight
   normalFov = T.MathUtils.clamp(63 + Math.max(1.38 - camera.aspect, 0) * 15, 63, 81)
   camera.updateProjectionMatrix()
-  state.moved = state.instant = true
+  state.moved = true
 }
 resize()
 addEventListener('resize', resize)
@@ -157,6 +159,7 @@ let profile,
 let eye = p.floor + 1.64
 const walkBob = createWalkBob()
 let bob = 0
+let adapting = false
 const key = (a, b) => (state.keys.has(a) || state.keys.has(b) ? 1 : 0)
 function frame(now) {
   if (document.hidden) {
@@ -206,6 +209,7 @@ function frame(now) {
   const previousBob = bob
   bob = walkBob(walked, dt, state.instant || guided)
   state.moved ||= walked > 0 || bob !== previousBob
+  if (state.moved || adapting) adapting = vision.update(p, dt, state.instant)
   const goal = p.floor + 1.64
   eye = state.instant ? goal : T.MathUtils.damp(eye, goal, 18, dt)
   if (Math.abs(eye - goal) > 0.004) state.moved = true
@@ -216,7 +220,7 @@ function frame(now) {
   if ((continuous || state.playing) && !state.modal) time.value += dt
   // A static view needs no follow-up frame. High retains the wind and ripples.
   const animate = continuous && !state.modal && now - frame.drawn > 45
-  if (state.moved || state.lighting || animate) {
+  if (state.moved || state.lighting || animate || adapting) {
     const q = quality(state.quality)
     if (q !== profile) {
       setDetail(q.detail)
@@ -282,7 +286,7 @@ function frame(now) {
     watch.update(camera, frustum, p, state.hour, renderer.shadowMap.needsUpdate)
     prepareView(camera, frustum, renderer.shadowMap.needsUpdate, depth)
     resolution(q)
-    draw(q)
+    draw(q, vision, frustum)
     state.lighting = state.moved = state.instant = false
     frame.drawn = now
   }

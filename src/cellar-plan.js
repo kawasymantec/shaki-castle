@@ -1,4 +1,5 @@
-import { passageX, passageZ, tunnelHalf, foot, jailLocal } from './descent-plan.js'
+import { passageX, passageZ, tunnelHalf, foot, jailLocal, levels } from './descent-plan.js'
+import { low } from './court-plan.js'
 
 // Prison coordinates stay aligned with the grilles. jailPoint() turns
 // this drawing into the global frame at the end of the gentle bend.
@@ -7,7 +8,10 @@ const room = (x1, z1, x2, z2, title) => ({
   ...rect((x1 + x2) / 2, (z1 + z2) / 2, x2 - x1, z2 - z1),
   title,
 })
-export const passage = room(passageX - tunnelHalf - 0.16, -45.45, 1.6, passageZ, '地下通路')
+const end = -45.45
+export const jailY = low - levels[2]
+export const passage = room(passageX - tunnelHalf - 0.16, end, 1.6, passageZ, '地下通路')
+export const clerestory = { x: passageX, z: end, w: 0.94, sill: 1.87, top: 2.3, reach: 3.22, drift: 0.04 }
 export const hall = room(1.6, -46.4, 19.6, -40, '地下牢')
 export const chamber = room(19.6, -46.4, 26.4, -40, '拷問室')
 export const door = rect(1.6, -43.2, 0.18, 1.8)
@@ -43,9 +47,10 @@ export function prisonRoom(x, z) {
 const wide = (x1, x2, z) => rect((x1 + x2) / 2, z, x2 - x1, 0.32)
 const deep = (x, z1, z2) => rect(x, (z1 + z2) / 2, 0.32, z2 - z1)
 export const jambs = Array.from({ length: 6 }, (_, i) => rect(1.6 + i * 3.6, -46.4, 0.48, 0.5))
+export const endWall = wide(-0.2, 1.6, end)
 export const walls = [
-  deep(passageX - tunnelHalf - 0.16, -45.45, passageZ),
-  wide(-0.2, 1.6, -45.45),
+  deep(passageX - tunnelHalf - 0.16, end, passageZ),
+  endWall,
   deep(door.x, -46.4, door.z - door.d / 2),
   deep(door.x, hingeZ, passageZ),
   ...jambs.map((j) => deep(j.x, -50, -46.4)),

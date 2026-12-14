@@ -1,9 +1,24 @@
 import { at, box, face, post, grid, rand, PI, lamps, world } from './build.js'
-import { passageX, passageZ, levels, tunnelHalf } from './descent-plan.js'
-import { lamp, arch, low } from './court.js'
-import { cells, chair, chamber, desk, door, hall, jambs, passage, rooms, seat, walls } from './cellar-plan.js'
+import { passageX, passageZ, tunnelHalf } from './descent-plan.js'
+import { lamp, arch } from './court.js'
+import {
+  cells,
+  chair,
+  chamber,
+  clerestory,
+  desk,
+  door,
+  endWall,
+  hall,
+  jailY,
+  jambs,
+  passage,
+  rooms,
+  seat,
+  walls,
+} from './cellar-plan.js'
 
-export const jailY = low - levels[2]
+export { jailY }
 const sides = [-1, 1]
 const ceiling = 3.76
 
@@ -66,7 +81,7 @@ function grille(cell) {
 // vertices once. No additional shadow maps or per-frame light passes.
 function stoneFloor(r) {
   const cell = cells.includes(r)
-  const spacing = cell ? 0.16 : r === chamber ? 0.18 : 0.27
+  const spacing = r === passage ? 0.08 : cell ? 0.16 : r === chamber ? 0.18 : 0.27
   const offset = cell ? -0.56 * r.side : 0
   const lx = r === chamber ? chair.x : r.x + offset
   const lz = r === chamber ? chair.z : r.z
@@ -195,6 +210,28 @@ function rearRoom() {
 }
 
 // The dark final run ends in a small pool of light at the peephole.
+function windowWall() {
+  const { x, z, w, sill, top } = clerestory
+  const { d } = endWall
+  const mid = (sill + top) / 2
+  // Keep a deep reveal under the last rib. The solid sill remains
+  // part of the continuous collision wall at walking height.
+  box('wall', endWall.x, sill / 2, z, endWall.w, sill, d, 0.86, 0.17)
+  box('wall', endWall.x, (top + ceiling) / 2, z, endWall.w, ceiling - top, d, 0.86, 0.22)
+  for (const s of sides) {
+    const edge = endWall.x + (s * endWall.w) / 2
+    const jamb = x + (s * w) / 2
+    box('wall', (jamb + edge) / 2, mid, z, Math.abs(edge - jamb), top - sill, d, 0.86, 0.12)
+    box('rock', jamb + s * 0.049, mid, z + d / 2, 0.098, top - sill, 0.09, 1.16)
+  }
+  box('rock', x, sill - 0.047, z + 0.077, w + 0.29, 0.094, 0.38, 1.34, 0.09)
+  box('rock', x, top + 0.047, z + 0.08, w + 0.22, 0.094, 0.27, 1.04, 0.09)
+  face('skylight', x, mid, z - 0.119, w, top - sill)
+  for (const s of sides) {
+    post('iron', x + (s * w) / 6, sill, z + 0.048, 0.02, top - sill, 0.02, 8, 0.42, false)
+  }
+}
+
 function corridor() {
   for (const z of [passageZ - 1.17, -37.55, -40.18, -44.9]) {
     at(passageX, 0, z, 0, () => arch(0.66, 1.94, 0.43, 3.76, 0.19, 'wall', 0.53, 0.083, 'blocks'))
@@ -208,7 +245,7 @@ function corridor() {
   at(passageX, 0, passageZ, 0, () =>
     arch(tunnelHalf, 1.745, 0.473, ceiling, 0.16, 'blocks', 0.34, 0.061, 'brick'),
   )
-  at(0.26, 2.01, -42.1, PI / 2, () => lamp(0, 0, 0, 0.55, 1.17, true))
+  windowWall()
   at(door.x, 0, door.z, -PI / 2, () => {
     box('wall', 0, 3.12, 0, door.d, 1.28, 0.32, 0.85, 0.45)
     box('blocks', 0, 2.59, 0, door.d + 0.5, 0.295, 0.5, 0.91, 0.35)
@@ -252,8 +289,9 @@ export function dungeon() {
       if (r !== passage && !cells.includes(r))
         box('brick', r.x, ceiling + 0.11, r.z, r.w, 0.22, r.d, 0.62, 0.75)
     }
-    for (const { x, z, w, d } of walls) {
-      box('wall', x, ceiling / 2, z, w, ceiling, d, 0.86, 0.51)
+    for (const wall of walls) {
+      const { x, z, w, d } = wall
+      if (wall !== endWall) box('wall', x, ceiling / 2, z, w, ceiling, d, 0.86, 0.51)
       box('blocks', x, 0.131, z, w + 0.103, 0.26, d + 0.103, 0.73, 0.57)
     }
     corridor()

@@ -1,6 +1,7 @@
 // Map north is -Z. Use the inner edges of the galleries in the Sheki
 // nomination, p.33 fig.2.11 (201:342, basin centre 94/342 from the south).
 // The north stair from the garden remains on the centreline.
+export const low = 0.36
 export const halfWidth = 10.5,
   halfLength = 18
 // Dimensions are in model units. The clear width is measured at a rib,

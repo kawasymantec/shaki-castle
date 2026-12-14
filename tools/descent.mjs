@@ -24,7 +24,7 @@ import {
   passageZ,
   jailPoint,
 } from '../src/descent-plan.js'
-import { door } from '../src/cellar-plan.js'
+import { clerestory, door } from '../src/cellar-plan.js'
 
 // Inspect the rendered surfaces independently of the walking boundaries.
 for (const name of [
@@ -40,6 +40,7 @@ for (const name of [
   'gold',
   'rock',
   'lit',
+  'skylight',
   'glass',
   'clay',
   'shade',
@@ -100,6 +101,13 @@ for (const level of [0, 1, 2]) {
     }
   }
   const approach = [...tunnel, jailPoint(passageX, door.z)]
+  const [wx, wz] = jailPoint(clerestory.x, clerestory.z - 0.14)
+  const sky = new Vector3(wx, jailY + (clerestory.sill + clerestory.top) / 2, wz)
+  for (const z of [passageZ, door.z + 4, door.z]) {
+    const origin = eye(jailPoint(passageX, z), jailY)
+    assert.equal(first(origin, sky)?.object.name, 'skylight', 'Window blocked by arch or sill')
+    assert.equal(first(origin, eye([wx, wz], jailY))?.object.name, 'wall', 'Missing wall below window')
+  }
   for (const offset of [-0.33, 0, 0.33]) {
     const a = eye(jailPoint(passageX + offset, passageZ), jailY)
     assert.ok(!first(a, eye(jailPoint(passageX + offset, door.z), jailY)), 'Blocked last stretch')
