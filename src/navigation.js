@@ -14,6 +14,7 @@ import { clamp, min, max, abs, PI, cos, sin } from './build.js'
 import { low, high } from './court.js'
 import {
   wings,
+  supports,
   halfWidth,
   halfLength,
   galleryX,
@@ -35,11 +36,11 @@ export const places = [
   approachPlace('well', '井戸の前', worldPoint(1.08, 49.98), 0.62, -0.025),
   { id: 'garden', level: 1, title: '中庭', x: -8.97, z: 16.19, yaw: 0.711, pitch: -0.045 },
   { id: 'water', level: 1, title: '水盤のテラス', x: 0, z: pool.z + 1.87, yaw: 0, pitch: 0.014 },
-  { id: 'arch', level: 1, title: '石の回廊', x: galleryX, z: 15.2, yaw: 0, pitch: 0.038 },
+  { id: 'arch', level: 1, title: '石の回廊', x: galleryX, z: 17.49, yaw: 0, pitch: -0.093 },
   approachPlace('gate', '大門の間', worldPoint(-0.78, 28.93), 0.21, -0.071, 1),
   { id: 'stairs', level: 1, title: '地下への階段', x: 0, z: -18.9, yaw: 0, pitch: -0.29 },
-  { id: 'view', level: 2, title: '二階の回廊', x: -halfWidth - 0.65, z: 11.93, yaw: 1.06, pitch: -0.312 },
-  { id: 'north', level: 2, title: '北のバルコニー', x: -8.42, z: -18.48, yaw: PI - 0.446, pitch: -0.246 },
+  { id: 'view', level: 2, title: '二階の回廊', x: -galleryX, z: 17.43, yaw: 0, pitch: -0.107 },
+  { id: 'north', level: 2, title: '北のバルコニー', x: -8.25, z: -18.48, yaw: PI - 0.446, pitch: -0.246 },
   { id: 'corridor', level: 0, title: '地下通路', x: 0, z: -30.85, yaw: 0.035, pitch: -0.04 },
   { id: 'door', level: 0, title: '牢屋の扉', x: -0.79, z: door.z, yaw: PI / 2, pitch: -0.084 },
   { id: 'jail', level: 0, title: '地下牢', x: 3.06, z: -43.48, yaw: 1.55, pitch: -0.087 },
@@ -83,17 +84,29 @@ function hitsDoor(x, z) {
   return abs(x - panel.x) < panel.w / 2 + 0.23 && abs(z - panel.z) < panel.d / 2 + 0.23
 }
 const solids = []
-function block(x, z, w, d) {
-  solids.push([x - w / 2 - 0.23, x + w / 2 + 0.23, z - d / 2 - 0.23, z + d / 2 + 0.23])
+function block(x, z, w, d, target = solids) {
+  target.push([x - w / 2 - 0.23, x + w / 2 + 0.23, z - d / 2 - 0.23, z + d / 2 + 0.23])
 }
-for (const [x, z, a, n, span] of wings) {
-  const right = cos(a),
-    out = sin(a)
-  for (let i = -n / 2; i <= n / 2; i++) {
-    block(x + right * i * span, z - out * i * span, 0.753, 0.753)
-    block(x + right * i * span - out * 3.55, z - out * i * span - right * 3.55, 0.57, 0.57)
+// The piers are long returns, not square posts. Keep the recessed space
+// outside each room usable and collide with both sides of every arch.
+const gallerySolids = [0, 1].map((level) => {
+  const result = []
+  for (const wing of wings) {
+    const c = Math.round(cos(wing.angle)),
+      s = Math.round(sin(wing.angle))
+    for (const { x, width, near, far } of supports(wing, level)) {
+      const d = (near + far) / 2
+      block(
+        wing.x + c * x - s * d,
+        wing.z - s * x - c * d,
+        s ? far - near : width,
+        s ? width : far - near,
+        result,
+      )
+    }
   }
-}
+  return result
+})
 for (const [x, z] of lights) for (const s of [-1, 1]) block(s * x, z, 0.28, 0.28)
 for (const [x, z] of trees) block(x, z, 1.12, 1.12)
 for (const { x, z, w, d } of barriers) block(x, z, w, d)
@@ -132,6 +145,11 @@ function gardenWalkable(x, z) {
   return true
 }
 
+function blocked(parts, x, z) {
+  for (const [x1, x2, z1, z2] of parts) if (x > x1 && x < x2 && z > z1 && z < z2) return true
+  return false
+}
+
 function test(x, z, current) {
   const a = abs(x),
     b = abs(z)
@@ -154,9 +172,14 @@ function test(x, z, current) {
     y = high
   } else if (!gardenWalkable(x, z)) return
   if (abs(y - current) > 0.48) return
-  for (const [x1, x2, z1, z2] of solids) {
-    if (x > x1 && x < x2 && z > z1 && z < z2) return
-  }
+  if (blocked(solids, x, z)) return
+  if (
+    (a > halfWidth - 0.7 || b > halfLength - 0.7) &&
+    b < halfLength + 4.1 &&
+    a < halfWidth + 4.1 &&
+    blocked(gallerySolids[y > 2 ? 1 : 0], x, z)
+  )
+    return
   return y
 }
 export function teleport(place) {

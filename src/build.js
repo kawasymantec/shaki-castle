@@ -98,6 +98,15 @@ export function surface(name, size, params, packed = false, wet = false) {
       `,
         )
     }
+    if (name === 'tile') {
+      // Sand-coloured pavers with shallow, worn grout. Reuse the existing
+      // tile normal and roughness maps without another texture or light.
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+      diffuseColor.rgb=diffuseColor.rgb*1.10+vec3(0.215,0.177,0.149);`,
+      )
+    }
     if (wet) {
       s.fragmentShader = s.fragmentShader.replace(
         '#include <metalnessmap_fragment>',
@@ -115,7 +124,11 @@ export function surface(name, size, params, packed = false, wet = false) {
     )
   }
   m.customProgramCacheKey = () =>
-    name === 'leaf' || name === 'blade' ? 'leaf' : (packed ? 'p' : 's') + (wet ? 'w' : 'd')
+    name === 'tile'
+      ? 'tile'
+      : name === 'leaf' || name === 'blade'
+        ? 'leaf'
+        : (packed ? 'p' : 's') + (wet ? 'w' : 'd')
   m.name = name
   mats[name] = m
   sizes[name] = size
@@ -132,7 +145,7 @@ export async function loadMaterials(compact) {
     door: [2.3, 0xc18a64, 0.66, 1],
     flag: [2.5, 0xfff6e5, 0.72, 0.78],
     pave: [2.15, 0xf6ead8, 0.83, 0.84],
-    tile: [2.85, 0xedc9a9, 0.79, 1],
+    tile: [4.68, 0xfff5e4, 0.79, 1],
     bark: [1.9, 0x9e805e, 0.96, 1],
     grass: [4.5, 0x8abc55, 0.7, 1],
   }
@@ -304,7 +317,7 @@ export function floor(m, x, y, z, w, d, tint = 1, res = 0, relief = 0) {
     tint,
   )
 }
-export function box(m, x, y, z, w, h, d, tint = 1, seg = 0) {
+export function box(m, x, y, z, w, h, d, tint = 1, seg = 0, repeat = 1) {
   const a = w / 2,
     b = h / 2,
     c = d / 2
@@ -318,8 +331,8 @@ export function box(m, x, y, z, w, h, d, tint = 1, seg = 0) {
         x + sign * (u - 0.5) * w,
         y + (v - 0.5) * h,
         z + sign * c,
-        sign * x + w * u,
-        y + h * v,
+        (sign * x + w * u) * repeat,
+        (y + h * v) * repeat,
         0,
         0,
         sign,
@@ -334,8 +347,8 @@ export function box(m, x, y, z, w, h, d, tint = 1, seg = 0) {
         x + sign * a,
         y + (v - 0.5) * h,
         z - sign * (u - 0.5) * d,
-        -sign * z + d * u,
-        y + h * v,
+        (-sign * z + d * u) * repeat,
+        (y + h * v) * repeat,
         sign,
         0,
         0,
@@ -350,8 +363,8 @@ export function box(m, x, y, z, w, h, d, tint = 1, seg = 0) {
         x + w * (u - 0.5),
         y + sign * b,
         z - sign * (v - 0.5) * d,
-        x + w * u,
-        -sign * z + d * v,
+        (x + w * u) * repeat,
+        (-sign * z + d * v) * repeat,
         0,
         sign,
         0,
@@ -425,7 +438,24 @@ export function finish() {
       const az = dungeon ? 0.138 : 1 - recess * 0.61
       const child = pow(clamp(1 - abs(y - 0.38) / 0.75), 3)
       let shade = az * (1 - 0.44 * child * recess)
-      if (name === 'brick' || name === 'rubble') shade *= 1 - 0.34 * clamp((y - 8) * 1.6)
+      if (name === 'brick' || name === 'rubble') {
+        shade *= 1 - 0.34 * clamp((y - 8) * 1.6)
+        // Bounce light comes from the courtyard. Shade the backs of the
+        // piers and undersides of the ribs, even in the low detail mesh.
+        const dx = abs(x) - halfWidth,
+          dz = abs(z) - halfLength
+        const depth = max(dx, dz)
+        if (b.zone === 'outside' && depth > -0.48 && depth < 3.82 && y >= 0.35 && y < 7.3) {
+          const facing = -(dx > dz ? Math.sign(x) * b.n[t] : Math.sign(z) * b.n[t + 2])
+          const inVault = clamp((depth + 0.38) * 2)
+          shade *= 1 + inVault * (0.57 * facing + min(0, b.n[t + 1]) * 0.46 - 0.12)
+          if (name === 'brick') {
+            b.color[t] *= 0.78
+            b.color[t + 1] *= 1.13
+            b.color[t + 2] *= 1.38
+          }
+        }
+      }
       if (name === 'grass') shade *= 0.57
       if (name === 'iron' && dungeon) shade = z < -30 ? 0.67 : 1.91
       if (name !== 'lit') for (let k = 0; k < 3; k++) b.color[t + k] *= shade
@@ -453,7 +483,7 @@ export function finish() {
     // intermediate level. These details read clearly even at a distance.
     const balanced = ['leaf', 'blade', 'iron', 'gold', 'lit', 'kilim', 'glass'].includes(name) ? geo : lite
     const material = mesh.material
-    const quick = ['pave', 'flag', 'lit', 'glass'].includes(name)
+    const quick = ['pave', 'flag', 'tile', 'lit', 'glass'].includes(name)
       ? material
       : diffuse(material, scene.fog, glow)
     lods.push({ mesh, full: geo, balanced, lite, material, quick })

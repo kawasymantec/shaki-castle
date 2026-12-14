@@ -1,10 +1,13 @@
-import { galleryX, galleryZ } from './court-plan.js'
+import { galleryX, galleryZ, gallery } from './court-plan.js'
 import { door } from './cellar-plan.js'
 
 // +X is east and -Z north in the viewer. The long axis of the courtyard
 // stays fixed. Turning UNESCO nomination 1549, fig. 2.11, clockwise to fit
 // that axis puts the chamfered main entrance at the southwest junction.
-export const corner = { x: -galleryX, z: galleryZ, angle: -Math.PI / 4, join: 17 }
+// Shift only the point where the route turns, keeping the street and the
+// vestibule fixed in world space as the gallery centreline is refined.
+const junction = 17 + Math.SQRT2 * (gallery.axis - 2)
+export const corner = { x: -galleryX, z: galleryZ, angle: -Math.PI / 4, join: junction }
 const c = Math.cos(corner.angle),
   s = Math.sin(corner.angle)
 
@@ -37,7 +40,7 @@ export function outsideY(z) {
 }
 export function approachWalkable(x, z) {
   const a = Math.abs(x)
-  if (z < 18.6) return a < 2.36 - (z - corner.join) * 0.71
+  if (z < 18.6) return a < 2.36 - (z - 17) * 0.71
   if (z < 22.55) return a < 1.22
   if (z < 29.26)
     return (

@@ -1,5 +1,5 @@
 import { at, box, face, post, floor, grid, rand, PI, lamps, world } from './build.js'
-import { lamp, arch, low } from './court.js'
+import { lamp, arch, low, step } from './court.js'
 import { cells, chair, chamber, desk, door, hall, jambs, passage, rooms, seat, walls } from './cellar-plan.js'
 
 export const jailY = low - 4.35
@@ -242,10 +242,10 @@ export function doorPanel() {
 export function stairwell() {
   // Landing opens directly from the middle of the north arcade.
   at(0, low, -21.9, 0, () => {
-    arch(1.39, 1.9, 1.39, 4.07, 0.52, 'rubble', 0.86, 0.224, 'blocks')
-    for (let s of sides) box('rubble', s * 1.695, 2.035, 0, 0.61, 4.07, 0.52, 0.95, 0.52)
-    for (let s of sides) lamp(s * 1.68, 1.84, 0.68, 0.92, 1.85, true)
-    box('wood', 0, 3.622, 0.318, 1.51, 0.411, 0.108)
+    arch(1.39, 1.76, 1.22, step, 0.52, 'rubble', 0.86, 0.224, 'blocks')
+    for (let s of sides) box('rubble', s * 1.695, step / 2, 0, 0.61, step, 0.52, 0.95, 0.52)
+    for (let s of sides) lamp(s * 1.99, 1.84, 0.53, 0.92, 1.85, true)
+    box('wood', 0, 3.252, 0.318, 1.51, 0.253, 0.108)
     floor('flag', 0, 0, -0.11, 2.9, 0.52)
   })
   for (let i = 0; i < 25; i++) {

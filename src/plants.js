@@ -276,14 +276,14 @@ export function plants() {
       }
     }
   }
-  wings.forEach(([x, z, a, n, span], wing) =>
-    at(x, high, z, a, () => {
-      for (let i = -(n - 1) / 2; i <= (n - 1) / 2; i++) {
-        if ((wing === 0 && i === 0) || i % 3 === 1) continue
-        pot(i * span + 1.17, 0, -0.36, 0.36)
+  for (const { x, z, angle, bays } of wings)
+    at(x, high, z, angle, () => {
+      for (const [i, { small, center, span }] of bays.entries()) {
+        if (small || i % 3 !== 0 || i === 0) continue
+        const edge = center + span / 2 - 0.73
+        pot(edge, 0, -0.29, 0.26)
         for (let k = 0; k < 6; k++)
-          clump(i * span + 1.26 + rand(-0.23, 0.22), 0.22 - k * 0.194, 0.56, 0.323, 0.46, 0x74932b, 5)
+          clump(edge + 0.09 + rand(-0.23, 0.22), 0.22 - k * 0.194, 0.56, 0.323, 0.46, 0x74932b, 5)
       }
-    }),
-  )
+    })
 }

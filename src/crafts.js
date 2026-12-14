@@ -225,14 +225,14 @@ export function crafts() {
   metalwork()
   textile()
   for (let [side, index, width, height, tint] of [
-    [0, 2, 1.86, 1.91, 1.24],
-    [1, 0, 1.69, 1.71, 1.32],
-    [1, -3, 1.52, 1.99, 0.73],
-    [2, 1, 2.14, 1.82, 0.93],
-    [3, -1, 1.71, 1.85, 1.32],
+    [0, 5, 1.86, 1.91, 1.24],
+    [1, 6, 1.69, 1.71, 1.32],
+    [1, 1, 1.52, 1.99, 0.73],
+    [2, 3, 2.14, 1.82, 0.93],
+    [3, 3, 1.71, 1.85, 1.32],
   ]) {
-    const [x, z, a, , span] = wings[side]
-    at(x, high, z, a, () => at(index * span, 0, 0, 0, () => hanging(width, height, tint)))
+    const { x, z, angle, bays } = wings[side]
+    at(x, high, z, angle, () => at(bays[index].center, 0, 0, 0, () => hanging(width, height, tint)))
   }
   for (let [x, z] of [
     [4, -21.2],

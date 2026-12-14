@@ -52,6 +52,25 @@ WebGL 2 対応のブラウザーで開いてください。スマートフォン
 - [TBSの撮影現場の写真](https://www.tbs.co.jp/VIVANT_tbs/azerbaijan/#location2)と[第20話の場面写真](https://www.tbs.co.jp/VIVANT_tbs/story/img/ep20/ep20_27.jpg)を参考に、四方から渡れる石のテラスと透かし欄干を配置しました。水位は場面によって異なる可能性があり、満水時の反射は散策用の演出です。
 - [現地の石階段の写真](https://tabilapin.com/azerbaijan-sheki-travel/)から二階に上がる外階段を北側の大木の間に一か所設けました。実際の階段の総数や、地下への接続は未確認です。
 
+### 回廊の柱間とアーチ
+
+[一階の東回廊](https://kawasymantec.github.io/shaki-castle/#arch)と[二階の西回廊](https://kawasymantec.github.io/shaki-castle/#view)では、正面へ歩くと次の角まで進めます。
+
+**中庭に面した開口**は[推薦書の平面図](https://whc.unesco.org/document/171552#page=33)の柱間と各面の写真を照合しました。方角は散策マップ上のものです。狭い開口も一つと数え、北側の階段裏と壁でふさがれた箇所は一階の数から除きました。
+
+| 面 | 一階 | 二階 | 配置の根拠 |
+| --- | ---: | ---: | --- |
+| 北 | 4 | 6 | [階段と右隣の壁](https://tabilapin.com/azerbaijan-sheki-travel/)の上に小アーチが二つ |
+| 東 | 11 | 11 | [中庭から見た東面](https://note.com/rapid_duck222/n/ncc82d2e84237)と図面から、北から1、3、10番目を狭くした |
+| 南 | 5 | 5 | [水盤の向こう側の五つの開口](https://commons.wikimedia.org/wiki/File:G%C3%B3rny_ksaverey.jpg) |
+| 西 | 10 | 10 | [西面を正面に見る写真](https://commons.wikimedia.org/wiki/File:Shaki_UpperCaravanserai_004_4022.jpg)で、南から2番目に小アーチ |
+
+**回廊を歩いてくぐるアーチ**の幅は左右の柱の内側で測りました。[TBSの昼の正面写真](https://www.tbs.co.jp/VIVANT_tbs/azerbaijan/img/location2_ph6.webp)では、最も手前の開口の幅が床からアーチ頂部までの高さの約0.64倍です。[石積みの通路](https://www.seigaku.ac.jp/news/ken/12101/)と[手すりのある二階](https://stworld.jp/area/azerbaijan/hotel/sheki/YUKA)も見比べ、一階は幅1.64・高さ2.48、二階は幅1.58・高さ2.47にしました。扉の前は柱間より広くなります。
+
+数値は写真に合わせたモデル内の推定値です。奥で重なるアーチの総数は写真だけでは確定できないため、各面の両端を含む柱の位置に通路を横切るアーチを配置しました。北側は小道から階段へ直進できるように柱間を調整しています。写真の撮影階や厳密なカメラ位置は特定していません。
+
+配置と通行判定は [src/court-plan.js](src/court-plan.js) の柱位置と開口幅を共有します。改修時は `npm test` で開口の順序と左右の衝突位置を調べ、昼の一階と二階を正面から撮った画面、中庭の四面、夜の見通しを上記の資料と照合してください。
+
 ### 村から大門、一階の回廊へ
 
 | 図面や写真、記事で確認できること | 散策での表現 |

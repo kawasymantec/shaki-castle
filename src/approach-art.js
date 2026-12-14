@@ -1,4 +1,16 @@
-import { halfWidth, halfLength, galleryX, pool, lawn, flight, palms, trees, wings } from './court-plan.js'
+import {
+  halfWidth,
+  halfLength,
+  galleryX,
+  galleryZ,
+  pool,
+  lawn,
+  flight,
+  palms,
+  trees,
+  wings,
+  supports,
+} from './court-plan.js'
 import { planMarkup } from './cellar-art.js'
 import {
   path,
@@ -91,11 +103,14 @@ export function galleryMarkup(level, overview = false) {
     hl = halfLength
   let g = rect(-hw - 4, -hl - 4, 2 * hw + 8, 2 * hl + 8, '#615843')
   g += rect(-hw, -hl, 2 * hw, 2 * hl, level === 1 ? '#34362e' : '#23231e')
+  for (const wing of wings) {
+    g +=
+      '<g transform="translate(' + wing.x + ' ' + wing.z + ') rotate(' + (-wing.angle * 180) / Math.PI + ')">'
+    for (const { x, width, near, far } of supports(wing, level - 1))
+      g += rect(x - width / 2, -far, width, far - near, '#ecd6a7', 'none')
+    g += '</g>'
+  }
   for (const s of [-1, 1]) {
-    for (let i = 0; i <= wings[1][3]; i++)
-      g += rect(s * hw - 0.4, i * wings[1][4] - hl - 0.4, 0.8, 0.8, '#ecd6a7')
-    for (let i = 1; i < wings[0][3]; i++)
-      g += rect(i * wings[0][4] - hw - 0.4, s * hl - 0.4, 0.8, 0.8, '#ecd6a7')
     if (level === 1) {
       const { inner, outer, north, south, bevel } = lawn
       g += `<path transform="scale(${s} 1)" d="M${inner} ${south}V${north + bevel}l${bevel} ${-bevel}H${outer - bevel}l${bevel} ${bevel}V${south}Z" fill="#57714b" stroke="#97a577"/>`
@@ -136,8 +151,8 @@ export function overviewMarkup(opened = false, print = false) {
         <path d="M-.82 -42L1.25 -43.2 -.82 -44.4 -.37 -43.2Z"/>
         <path d="M-1.1 -33L0 -35 1.1 -33 0 -33.4Z"/>
         <path d="M-1.1 0L0 -2 1.1 0 0 -.4Z" transform="translate(${galleryX} 0)"/>
-        <path d="M-1.1 18.9L1.1 20 -1.1 21.1 -.7 20Z"/>
-        <path d="M8 -21.1L6 -20 8 -18.9 7.6 -20Z"/>
+        <path d="M-1.1 -1.1L1.1 0 -1.1 1.1 -.7 0Z" transform="translate(0 ${galleryZ})"/>
+        <path d="M1 -1.1L-1 0 1 1.1 .6 0Z" transform="translate(7 ${-galleryZ})"/>
         <path d="M0 -1.3L1.1 .85 0 .48 -1.1 .85Z" transform="translate(${roadX} ${roadZ}) rotate(${-gateDegrees})"/>
       </g>${print ? '' : northMark(-51, -39, 2.44)}`
 }

@@ -64,6 +64,21 @@ try {
   await click('#mapBtn')
   await click('[data-floor="1"]')
   assert.ok(await page.locator('#insideNote').isVisible())
+  // Capture both long axes with the same time, viewport and quality.
+  for (const [floor, id, title] of [
+    [1, 'arch', '石の回廊'],
+    [2, 'view', '二階の回廊'],
+  ]) {
+    await click('[data-floor="' + floor + '"]')
+    await click('#places [data-to="' + id + '"]')
+    await page.waitForFunction((label) => document.querySelector('#area').textContent === label, title)
+    await click('[data-t="12"]')
+    await page.keyboard.press('KeyH')
+    await frame('gallery-' + id)
+    await page.keyboard.press('KeyH')
+    await click('#mapBtn')
+  }
+  await click('[data-floor="1"]')
   const terrace = await pin('water')
   const start = await pin('garden')
   assert.ok(start.y > terrace.y && terrace.y > 50, 'terrace in the southern part of the courtyard')

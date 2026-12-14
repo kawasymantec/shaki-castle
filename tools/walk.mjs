@@ -32,6 +32,10 @@ import {
   halfWidth,
   halfLength,
   pool,
+  wings,
+  gallery,
+  passages,
+  supports,
   galleryX,
   galleryZ,
   flight,
@@ -57,6 +61,53 @@ function walkTo(x, z) {
   equal(p.z, z)
 }
 const go = (id) => teleport(places.find((d) => d.id === id))
+// Read clockwise, as seen from the court. The lower north wall is solid
+// beneath the stair landing and the small opening to its right.
+const elevations = {
+  north: ['LL-L-L', 'LLsLsL'],
+  east: ['sLsLLLLLLsL', 'sLsLLLLLLsL'],
+  south: ['LLLLL', 'LLLLL'],
+  west: ['LsLLLLLLLL', 'LsLLLLLLLL'],
+}
+for (const wing of wings) {
+  const { name, piers, bays, angle } = wing
+  const tangent = Math.round(Math.cos(angle)),
+    normal = Math.round(Math.sin(angle))
+  equal(piers[0], -wing.length / 2)
+  equal(piers.at(-1), wing.length / 2)
+  for (const [level, passage] of passages.entries()) {
+    const profile = bays.map((b) => (b.solidBelow && !level ? '-' : b.small ? 's' : 'L')).join('')
+    assert.equal(profile, elevations[name][level], name + ' elevation, floor ' + (level + 1))
+    const parts = supports(wing, level)
+    const ratio = passage.width / (passage.spring + passage.rise)
+    assert.ok(ratio >= 0.63 && ratio <= 0.68)
+    for (const u of piers) {
+      const front = parts.find((q) => q.kind === 'front' && q.x === u)
+      const back = parts.find((q) => q.kind === 'back' && q.x === u)
+      equal(back.near - front.far, passage.width)
+      equal((front.far + back.near) / 2, gallery.axis)
+      const x = wing.x + tangent * u - normal * gallery.axis
+      const z = wing.z - normal * u - tangent * gallery.axis
+      for (const sign of [-1, 1]) {
+        teleport({ x, z, level: level + 1 })
+        move(normal * sign, tangent * sign)
+        const hit = Math.hypot(p.x - x, p.z - z) + 0.23
+        assert.ok(
+          hit <= passage.width / 2 + 1e-5 && hit > passage.width / 2 - 0.061,
+          name + ' pier at ' + u + ' on floor ' + (level + 1),
+        )
+      }
+    }
+  }
+}
+// The two arcade bookmarks face down the clear centreline.
+for (const id of ['arch', 'view']) {
+  go(id)
+  equal(p.yaw, 0)
+  walkTo(p.x, -galleryZ)
+  assert.equal(currentLevel(), id === 'arch' ? 1 : 2)
+}
+console.log('Checked four elevations, 36 transverse arches per floor, both jambs and both walking axes.')
 // The village must face the southwest corner without mirroring the road.
 equal(corner.x, -galleryX)
 equal(corner.z, galleryZ)
@@ -234,7 +285,15 @@ move(0, 6)
 assert.ok(p.z < flight.top, 'no walking through the back of the upper stair')
 walkTo(0, -galleryZ)
 walkTo(-galleryX, -galleryZ)
+// The pier beside the west bridge obscures the old straight shortcut.
 walkTo(-galleryX, pool.z)
+move(2, 0)
+assert.ok(p.x < -halfWidth, 'the bridge is behind the edge of a pier')
+const bayZ = -wings[3].bays[3].center
+walkTo(-galleryX, pool.z)
+walkTo(-galleryX, bayZ)
+walkTo(-8.38, bayZ)
+walkTo(-8.38, pool.z)
 walkTo(0, pool.z)
 equal(p.floor, pool.rise)
 assert.ok(Math.abs(halfLength / halfWidth - 342 / 201) < 0.02)
