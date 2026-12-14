@@ -214,6 +214,9 @@ function lattice() {
 }
 
 function dome() {
+  // Start at the same corner as the first pendentive. Otherwise the
+  // reduced mesh drops opposite vertices on either side of the joint.
+  const longitude = (u) => u * TAU - PI / 8
   for (const [y, r, height] of [
     [0, 0.037, 0.064],
     [0.086, 0.017, 0.042],
@@ -223,7 +226,7 @@ function dome() {
       segments,
       2,
       (u, v) => {
-        const a = u * TAU
+        const a = longitude(u)
         const d = domeR - r * sin(v * PI)
         return [
           d * sin(a),
@@ -257,7 +260,7 @@ function dome() {
       segments,
       rows,
       (u, v) => {
-        const a = u * TAU
+        const a = longitude(u)
         const b = start + (end - start) * v
         const r = domeR * cos(b)
         const ny = (-sin(b) * domeR) / rise
