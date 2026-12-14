@@ -5,7 +5,8 @@ import { daylight } from './garden.js'
 export function pollen() {
   const p = []
   for (let i = 0; i < 630; i++) p.push(rand(-13, 13), rand(0.25, 7.7), rand(-17, 17))
-  for (let i = 0; i < 175; i++) p.push(rand(-2.6, 2.6), rand(-3.64, -1.18), rand(-43, -31))
+  for (let i = 0; i < 54; i++) p.push(rand(-1.3, 1.3), rand(-3.64, -1.18), rand(-46, -31))
+  for (let i = 0; i < 121; i++) p.push(rand(1.9, 26), rand(-3.64, -1.18), rand(-46, -40.3))
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
   const particles = new T.Points(

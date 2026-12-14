@@ -1,4 +1,17 @@
-import { currentLevel, places, player, placeName, teleport } from './navigation.js'
+import { roomAt, chamber, cells, door } from './cellar-plan.js'
+import { basementView, planMarkup } from './cellar-art.js'
+import {
+  currentLevel,
+  places,
+  player,
+  placeName,
+  teleport,
+  byDoor,
+  atPeephole,
+  peek,
+  toggleDoor,
+  doorState,
+} from './navigation.js'
 import { PI, clamp } from './build.js'
 import { audio } from './audio.js'
 const $ = (s) => document.querySelector(s)
@@ -53,6 +66,16 @@ let lastYaw
 export function updateHud() {
   const title = placeName()
   if ($('#area').textContent !== title) $('#area').textContent = title
+  const showDoor = byDoor() && doorState.progress === Number(doorState.open)
+  $('#doorActions').hidden = !showDoor
+  if (showDoor) {
+    dismiss()
+    $('#peek').hidden = doorState.open || player.x > door.x
+    const peekLabel = atPeephole() ? '離れる' : '覗く'
+    if ($('#peek span').textContent !== peekLabel) $('#peek span').textContent = peekLabel
+    const text = doorState.open ? '扉を閉じる' : '扉を開ける'
+    if ($('#openDoor span').textContent !== text) $('#openDoor span').textContent = text
+  }
   if (lastYaw === player.yaw) return
   lastYaw = player.yaw
   $('#dial').setAttribute('transform', 'rotate(' + (-player.yaw * 180) / PI + ' 54 54)')
@@ -81,19 +104,16 @@ function floorPlan(level) {
     stroke +
     '"/>'
   const cellar = level === 0
-  const [w, h, cz] = cellar ? [22, 28, -33] : [44, 56, 4]
+  const { w, h, cx, cz } = cellar ? basementView : { w: 44, h: 56, cx: 0, cz: 4 }
+  map.classList.toggle('cellar', cellar)
+  $('#map h2').textContent = cellar ? '地下牢の推定図' : '城内見取り図'
+  $('#map .note').hidden = cellar
+  $('#cellarNote').hidden = !cellar
   let g = ''
   const steps = (x, z) =>
     Array.from({ length: 13 }, (_, i) => rec(x, z + i * 0.57, 2.3, 0.57, '#756448')).join('')
   if (cellar) {
-    g += rec(-5.65, -44, 11.3, 13, '#3e392d') + rec(-1.45, -31, 2.9, 9, '#434438') + steps(-1.15, -29.7)
-    for (let j = 0; j < 3; j++)
-      for (let s of [-1, 1]) {
-        let x = s < 0 ? -5.65 : 1.69
-        g += rec(x, -44 + j * 4.3, 3.96, 4.3, '#242421')
-        if ((s > 0 && j !== 1) || (s < 0 && j === 1))
-          g += rec(1.69 * s - 0.21, -41.85 + j * 4.3 + s * 1.25 - 0.52, 0.42, 1.04, '#3f3930', 'none')
-      }
+    g = planMarkup(false, doorState.open)
   } else {
     g += rec(-18, -22, 36, 44, '#615843') + rec(-14, -18, 28, 36, level === 1 ? '#34362e' : '#23231e')
     for (let s of [-1, 1]) {
@@ -125,19 +145,31 @@ function floorPlan(level) {
       ') rotate(' +
       (player.yaw * 180) / PI +
       ') scale(' +
-      w / 44 +
+      w / (cellar ? 57 : 44) +
       ')"><path d="M0 -3.3 L1.6 0 H-1.6Z" fill="#94dcff" stroke="none"/><circle r="1.15" fill="#62bcfb" stroke="white" stroke-width=".28"/></g>'
     : ''
   let pins = '',
     links = ''
   list.forEach((d, i) => {
     const attr = 'data-to="' + d.id + '"'
-    const left = 50 + 100 * (d.x / w),
-      top = 50 + (100 * (d.z - cz)) / h
-    const offset = here && Math.hypot(d.x - px, d.z - pz) < w * 0.074 ? 10 : 0
+    // Centre each room number inside the room, clear of its doorway.
+    // The arrow always follows the exact position and bearing of the camera.
+    const room = cellar && roomAt(d.x, d.z)
+    const pin = cells.includes(room) || room === chamber ? room : d
+    const x = pin.x + (d.id === 'door' ? 0.79 : d.id === 'jail' ? 1.26 : pin === chamber ? 0.82 : 0),
+      z = pin.z
+    const left = 50 + 100 * ((x - cx) / w),
+      top = 50 + (100 * (z - cz)) / h
+    const close =
+      here &&
+      (!cellar || room === roomAt(px, pz)) &&
+      Math.hypot(x - px, z - pz) < w * (cellar ? 0.076 : 0.074)
+    const offset = close && !cellar ? 10 : 0
+    const active = close && cellar ? ' class="nearby"' : ''
     pins +=
       '<button ' +
       attr +
+      active +
       ' aria-label="' +
       d.title +
       '" style="left:' +
@@ -147,11 +179,11 @@ function floorPlan(level) {
       '%">' +
       (i + 1) +
       '</button>'
-    links += '<button ' + attr + '><b>0' + (i + 1) + '</b>' + d.title + '</button>'
+    links += '<button ' + attr + active + '><b>0' + (i + 1) + '</b>' + d.title + '</button>'
   })
   $('#drawing').innerHTML =
     '<div style="position:relative"><svg viewBox="' +
-    -w / 2 +
+    (cx - w / 2) +
     ' ' +
     (cz - h / 2) +
     ' ' +
@@ -164,7 +196,10 @@ function floorPlan(level) {
     '</svg>' +
     pins +
     '</div>'
-  $('#places').innerHTML = links + (here ? '<div class="legend"><i></i>現在地</div>' : '')
+  $('#places').innerHTML =
+    links +
+    (here ? '<div class="legend"><i></i>現在地</div>' : '') +
+    (cellar ? '<div class="legend route">奥への道順</div>' : '')
   for (const btn of all('[data-to]')) {
     btn.onclick = () => {
       teleport(places.find((d) => d.id === btn.dataset.to))
@@ -213,6 +248,18 @@ export function initUI() {
     }
   setHour(state.hour)
   $('#mapBtn').onclick = openMap
+  $('#peek').onclick = () => {
+    if (!peek()) return
+    reset()
+    state.instant = state.moved = true
+    $('#scene').focus()
+  }
+  $('#openDoor').onclick = () => {
+    if (!toggleDoor()) return
+    reset()
+    state.moved = true
+    $('#scene').focus()
+  }
   $('#help').onclick = () => {
     reset()
     guide.showModal()
@@ -256,6 +303,8 @@ export function initUI() {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     if (e.code === 'KeyM' && !guide.open && !e.repeat) map.open ? map.close() : openMap()
     if (state.modal) return
+    if (!e.repeat && e.code === 'KeyF') $('#peek').click()
+    if (!e.repeat && e.code === 'KeyE') $('#openDoor').click()
     if (e.code === 'KeyH' && !e.repeat) clean()
     if (e.code === 'Escape' && document.body.classList.contains('clean')) clean()
     if (e.target !== slider && /^(Arrow|Key[WASD]|Shift)/.test(e.code)) {
@@ -318,4 +367,22 @@ export function initUI() {
     joy.firstElementChild.style.transform = 'translate(' + (a * r) / l + 'px,' + (b * r) / l + 'px)'
   }
   joy.onlostpointercapture = reset
+
+  // A shared link can start in the cellar or with the floor guide open.
+  function followLink() {
+    const hash = location.hash.slice(1)
+    const showPlan = hash === 'cellar-map'
+    const id = showPlan ? 'corridor' : hash === 'peek' ? 'door' : hash
+    const place = places.find((d) => d.id === id)
+    if (!place) return
+    if (guide.open) guide.close()
+    if (map.open) map.close()
+    reset()
+    teleport(place)
+    if (hash === 'peek') peek()
+    state.moved = state.instant = true
+    if (showPlan) openMap()
+  }
+  window.addEventListener('hashchange', followLink)
+  followLink()
 }

@@ -125,6 +125,10 @@
           </g>
         </svg>
       </div>
+      <div id="doorActions" hidden>
+        <button id="peek" class="panel"><kbd>F</kbd><span>覗く</span></button>
+        <button id="openDoor" class="panel"><kbd>E</kbd><span>扉を開ける</span></button>
+      </div>
       <div id="tips">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動</span
         ><span
@@ -149,6 +153,10 @@
         </div>
         <p class="note">
           行き先を選ぶと、その場所へ移動します。<br />ロケ地と劇中の描写を参考にした創作配置です。
+        </p>
+        <p class="note" id="cellarNote" hidden>
+          通路の右手にある扉から入ると、左に牢が5室、右に看守の机と椅子があります。<br />
+          牢の総数や和田の牢の位置、奥の部屋への経路は推定です。
         </p>
       </div>
     </dialog>
@@ -176,6 +184,8 @@
           <dd>左スティックで移動、右で見回す</dd>
           <dt>場所を選ぶ</dt>
           <dd>見取り図から移動（M）</dd>
+          <dt>地下牢の扉</dt>
+          <dd>扉に近づいて F で覗き、E で開閉。画面のボタンでも操作できます。</dd>
           <dt>時間を変える</dt>
           <dd>目盛りを動かすか、朝・昼・夕・夜を選択。再生で一日を早送りします。</dd>
           <dt>景色だけ見る</dt>

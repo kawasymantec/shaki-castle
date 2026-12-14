@@ -1,3 +1,4 @@
+import { barriers, roomAt, door, openDoor } from './cellar-plan.js'
 import { clamp, min, max, abs, PI, cos, sin } from './build.js'
 import { low, high, step, wings } from './court.js'
 
@@ -9,10 +10,48 @@ export const places = [
   { id: 'stairs', level: 1, title: '地下への階段', x: 0, z: -18.9, yaw: 0, pitch: -0.29 },
   { id: 'view', level: 2, title: '二階の回廊', x: -14.78, z: 8.26, yaw: 1.08, pitch: -0.195 },
   { id: 'north', level: 2, title: '北のバルコニー', x: 0, z: -18.76, yaw: PI, pitch: -0.29 },
-  { id: 'jail', level: 0, title: '地下牢', x: 0, z: -30.46, yaw: 0.033, pitch: 0.035 },
-  { id: 'cell', level: 0, title: '牢室', x: 3.43, z: -32.01, yaw: 0.56, pitch: -0.42 },
+  { id: 'corridor', level: 0, title: '地下通路', x: 0, z: -30.85, yaw: 0.035, pitch: -0.04 },
+  { id: 'door', level: 0, title: '牢屋の扉', x: -0.79, z: door.z, yaw: PI / 2, pitch: -0.084 },
+  { id: 'jail', level: 0, title: '地下牢', x: 3.06, z: -43.48, yaw: 1.55, pitch: -0.087 },
+  { id: 'cell', level: 0, title: '牢室', x: 10.43, z: -49, yaw: 3.42, pitch: -0.085 },
+  { id: 'wada', level: 0, title: '和田の牢', x: 17.45, z: -48.72, yaw: 3.58, pitch: -0.1 },
+  { id: 'chamber', level: 0, title: '拷問室', x: 20.39, z: -43.68, yaw: 1.78, pitch: -0.204 },
 ]
 export const player = { ...places[0], floor: 0 }
+export const doorState = { open: false, progress: 0 }
+export function byDoor() {
+  const dx = player.x - door.x
+  return Math.abs(player.z - door.z) < 2.4 && Math.abs(dx) < 3.55 && (dx <= -0.3 || dx > door.d + 0.34)
+}
+const peepholeX = door.x - 0.395
+export function atPeephole() {
+  return !doorState.open && player.x === peepholeX && player.z === door.z
+}
+export function peek() {
+  if (!byDoor() || player.x > door.x || doorState.open || doorState.progress > 0) return false
+  if (atPeephole()) teleport(places.find((d) => d.id === 'door'))
+  else Object.assign(player, { x: peepholeX, z: door.z, yaw: PI / 2, pitch: -0.012 })
+  return true
+}
+export function toggleDoor() {
+  if (!byDoor() || doorState.progress !== Number(doorState.open)) return false
+  doorState.open = !doorState.open
+  return true
+}
+export function advanceDoor(dt) {
+  const target = Number(doorState.open)
+  if (doorState.progress === target) return false
+  doorState.progress = clamp(doorState.progress + Math.sign(target - doorState.progress) * dt * 1.86)
+  return true
+}
+function hitsDoor(x, z) {
+  // Keep clear of the swing until the panel rests against the inner wall.
+  if (doorState.progress !== Number(doorState.open)) {
+    return x > door.x - 0.31 && x < door.x + door.d + 0.32 && abs(z - door.z) < door.d / 2 + 0.33
+  }
+  const panel = doorState.open ? openDoor : door
+  return abs(x - panel.x) < panel.w / 2 + 0.23 && abs(z - panel.z) < panel.d / 2 + 0.23
+}
 const solids = []
 function block(x, z, w, d) {
   solids.push([x - w / 2 - 0.23, x + w / 2 + 0.23, z - d / 2 - 0.23, z + d / 2 + 0.23])
@@ -33,18 +72,8 @@ for (const s of [-1, 1]) {
     block(2.2 * s, 17.22 * j, 0.65, 0.65)
     block(13.29 * s, 2.23 * j, 0.71, 0.71)
   }
-  for (let i = 0; i < 3; i++) {
-    const center = -33.25 - 4.3 * i
-    const open = s === -1 ? i === 1 : i !== 1
-    block(s * 1.69, center - (open ? 0.659 * s : 0), 0.098, open ? 2.64 : 4.3)
-    if (open) block(s * 2.31, center + s * 0.707, 1.27, 0.08)
-    block(3.68 * s, center + 2.15, 4.32, 0.39)
-    block(4.862 * s, center - 0.75 * s, 1.06, 2.12)
-    block(4.46 * s, center + 1.44 * s, 0.34, 0.34)
-    block(1.69 * s, center - 2.15, 0.635, 0.57)
-    block(1.69 * s, center + 2.15, 0.635, 0.57)
-  }
 }
+for (const { x, z, w, d } of barriers) block(x, z, w, d)
 
 function stairs(x, z) {
   return abs(x - 8 * Math.sign(z)) < 1.4 && abs(z) > 9.96 && abs(z) < 18.47
@@ -65,7 +94,7 @@ function test(x, z, current) {
   const a = abs(x),
     b = abs(z)
   if (z < -21.25) {
-    if (current > 1 || z < -43.56 || a > (z < -31.14 ? 5.24 : 1.109)) return
+    if (current > 1 || (z > -29.9 ? a > 1.109 : !roomAt(x, z) || hitsDoor(x, z))) return
   } else if (z > 21.25) {
     if (current > 1 || z > 29.34 || a > (z > 23.94 ? 4.13 : 1.0)) return
   } else if (a > 17.23) return
@@ -86,6 +115,10 @@ function test(x, z, current) {
   return y
 }
 export function teleport(place) {
+  // Approaching from the stairs starts with the door closed. An interior
+  // shortcut starts with the door open so visitors can also walk back out.
+  doorState.open = place.level === 0 && place.x > door.x
+  doorState.progress = Number(doorState.open)
   Object.assign(player, place)
   player.floor = place.level === 2 ? high : floorHeight(place.x, place.z)
 }
@@ -104,7 +137,7 @@ export function move(dx, dz) {
 }
 export function placeName() {
   const { x, z, floor: y } = player
-  if (z < -29.56) return abs(x) > 1.73 ? '牢室' : '地下牢'
+  if (z < -29.56) return roomAt(x, z)?.title ?? '地下通路'
   if (z < -21.42 || (z < -18.7 && abs(x) < 1.17 && y < 2)) return '地下への階段'
   if (z > 21.38) return '大門の間'
   if (stairs(x, z)) return '外階段'

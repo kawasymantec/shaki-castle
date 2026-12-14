@@ -42,6 +42,8 @@ export function surface(name, size, params, packed = false, wet = false) {
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
         uniform bool uFast;
         float sunShadow(sampler2D tex, vec2 size, float intensity, float bias, float radius, vec4 pos) {
+          // The cellar is covered, including portions beyond the solar shadow map.
+          if(vLamp<0.) return 0.;
           if(!uFast) return getShadow(tex,size,intensity,bias,radius,pos);
           vec3 p=pos.xyz/pos.w;
           if(any(lessThan(p.xy,vec2(0.)))||any(greaterThan(p,vec3(1.)))) return 1.;
@@ -178,16 +180,23 @@ export function world(x, y, z) {
   return [a + d * x + e * z, b + y, c + d * z - e * x]
 }
 
-// Keep the inside and outside in different batches so a view down the
-// stairs can discard the entire courtyard. The two share all materials.
+// The stairwell is visible from both sides. Batch it separately so the
+// courtyard and the underground rooms can be culled independently.
 const batches = new Map(),
   lods = []
 let zone = 'outside'
-export function inCellar(build) {
-  zone = 'cellar'
+export const movingPanel = new T.Group()
+export function inCellar(buildStairs, buildRooms, buildPanel) {
   try {
-    build()
+    zone = 'stairwell'
+    buildStairs()
+    zone = 'cellar'
+    buildRooms()
+    zone = 'panel'
+    buildPanel()
   } finally {
+    // Preserve the existing courtyard planting when the cellar changes.
+    seed = 2642401869
     zone = 'outside'
   }
 }
@@ -400,13 +409,13 @@ export function finish() {
         y = b.p[t + 1],
         z = b.p[t + 2]
       const recess = clamp(max(abs(x) - 13.9, abs(z) - 17.9) / 4)
-      const dungeon = z < -21.58 && abs(x) < 6 && y < 4.3
+      const dungeon = z < -21.58 && (b.zone === 'cellar' || abs(x) < 6) && y < 4.3
       const az = dungeon ? 0.138 : 1 - recess * 0.61
       const child = pow(clamp(1 - abs(y - 0.38) / 0.75), 3)
       let shade = az * (1 - 0.44 * child * recess)
       if (name === 'brick' || name === 'rubble') shade *= 1 - 0.34 * clamp((y - 8) * 1.6)
       if (name === 'grass') shade *= 0.57
-      if (name === 'iron' && dungeon) shade = 1.91
+      if (name === 'iron' && dungeon) shade = z < -30 ? 0.67 : 1.91
       if (name !== 'lit') for (let k = 0; k < 3; k++) b.color[t + k] *= shade
       let energy = 0
       for (const a of nearby.get(bucket(x, z)) ?? empty) {
@@ -436,13 +445,16 @@ export function finish() {
       ? material
       : diffuse(material, scene.fog, glow)
     lods.push({ mesh, full: geo, balanced, lite, material, quick })
-    if (b.zone === 'cellar') mesh.layers.set(1)
+    if (b.zone === 'stairwell') mesh.layers.set(1)
+    if (b.zone === 'cellar' || b.zone === 'panel') mesh.layers.set(2)
     mesh.name = name
-    mesh.castShadow = !['glass', 'lit', 'shade', 'grass', 'tile', 'flag', 'pave', 'blade', 'gold'].includes(
-      name,
-    )
+    mesh.castShadow =
+      b.zone !== 'cellar' &&
+      b.zone !== 'panel' &&
+      !['glass', 'lit', 'shade', 'grass', 'tile', 'flag', 'pave', 'blade', 'gold'].includes(name)
     mesh.receiveShadow = true
-    scene.add(mesh)
+    if (b.zone === 'panel') movingPanel.add(mesh)
+    else scene.add(mesh)
     batches.delete(key)
   }
 }

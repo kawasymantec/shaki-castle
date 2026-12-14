@@ -757,3 +757,112 @@ button[hidden] {
     bottom: 24px;
   }
 }
+
+.cellar #drawing svg {
+  display: block;
+  background: radial-gradient(ellipse, #282820, #151510);
+  border-radius: 10px;
+  outline: 1px solid #e3d0a327;
+}
+#drawing button.nearby {
+  opacity: 0;
+}
+#drawing button.nearby:focus-visible {
+  opacity: 1;
+}
+#places .nearby b {
+  color: #92d7fa;
+}
+.legend.route {
+  margin-top: 6px;
+}
+.route::before {
+  content: '';
+  width: 19px;
+  margin-right: 6px;
+  display: inline-block;
+  vertical-align: middle;
+  border-top: 2px dashed #ffcd76;
+}
+@media (max-width: 580px) and (min-height: 531px) {
+  .cellar #mapBody {
+    grid-template-columns: 100%;
+    margin-top: 12px;
+  }
+  .cellar #drawing {
+    width: min(100%, 34dvh);
+    margin: auto;
+  }
+  .cellar #places {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 12px;
+  }
+  .cellar .legend {
+    margin-top: 6px;
+    font-size: 11px;
+  }
+  .cellar .note {
+    margin-top: 12px;
+    line-height: 1.6;
+  }
+  .cellar h2 {
+    margin-bottom: 12px;
+    font-size: 21px;
+  }
+}
+#doorActions:not([hidden]) {
+  display: flex;
+  gap: 10px;
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bottom) + 91px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+#doorActions button {
+  border-radius: 24px;
+  padding: 0 20px;
+  gap: 4px;
+  height: 45px;
+  color: var(--gold);
+  background-color: #17150fed;
+}
+#doorActions button:hover {
+  background-color: #5a442a;
+}
+@media (pointer: coarse), (max-width: 600px) {
+  #doorActions kbd {
+    display: none;
+  }
+}
+@media (max-width: 600px) and (min-height: 531px) {
+  #doorActions:not([hidden]) {
+    bottom: calc(var(--bottom) + 140px);
+    left: auto;
+    right: var(--edge);
+    transform: none;
+  }
+  #doorActions button {
+    padding: 0 15px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 530px) {
+  #doorActions:not([hidden]) {
+    bottom: calc(var(--bottom) + 68px);
+  }
+}
+
+.cellar #places button {
+  padding-block: 8px;
+}
+@media (min-width: 581px) {
+  #map.cellar {
+    width: min(93%, 680px);
+  }
+  .cellar #mapBody {
+    grid-template-columns: 1.75fr 1fr;
+    align-items: center;
+  }
+}

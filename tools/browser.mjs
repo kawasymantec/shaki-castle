@@ -51,18 +51,43 @@ try {
   await click('#places [data-to="stairs"]')
   await frame('stair')
   await page.keyboard.down('w')
-  await page.waitForFunction(() => document.querySelector('#area').textContent === '地下牢', null, {
+  await page.waitForFunction(() => document.querySelector('#area').textContent === '地下通路', null, {
     timeout: 20000,
   })
   await page.keyboard.up('w')
+  await frame('corridor')
+  await page.keyboard.down('w')
+  await page.waitForSelector('#peek:visible', { timeout: 15000 })
+  await page.keyboard.up('w')
+  await page.keyboard.press('KeyF')
+  await frame('peek')
+  assert.equal(await page.locator('#peek span').innerText(), '離れる')
+  await page.keyboard.press('KeyE')
+  await page.waitForSelector('#openDoor:has-text("扉を閉じる")')
+  await page.keyboard.down('w')
+  await page.waitForFunction(() => document.querySelector('#area').textContent === '地下牢')
+  await page.keyboard.up('w')
   await frame('jail')
-  console.log('walked to', await place())
+  console.log('Walked down the stairs, along the corridor and through the door to', await place())
   await page.keyboard.press('KeyM')
+  assert.equal(await page.locator('#places [data-to]').count(), 6)
+  assert.ok(await page.locator('#cellarNote').isVisible())
+  await frame('basement-map')
   await click('#places [data-to="cell"]')
   await frame('cell')
   assert.equal(await place(), '牢室')
+  for (const [id, title] of [
+    ['wada', '和田の牢'],
+    ['chamber', '拷問室'],
+  ]) {
+    await click('#mapBtn')
+    await click('#drawing [data-to="' + id + '"]')
+    await frame(id)
+    assert.equal(await place(), title)
+  }
   await click('#mapBtn')
   await click('[data-floor="2"]')
+  assert.ok(await page.locator('#cellarNote').isHidden())
   await click('#places [data-to="north"]')
   await click('[data-t="21"]')
   await frame('balcony')
@@ -88,6 +113,32 @@ try {
   await page.mouse.move(130, 430, { steps: 3 })
   await page.mouse.up()
   await frame('touchAfter')
+  if (url) {
+    await page.evaluate(() => {
+      location.hash = 'cellar-map'
+    })
+    await page.waitForSelector('#map[open].cellar')
+    await page.waitForFunction(() => document.querySelector('#area').textContent === '地下通路')
+  } else {
+    await click('#mapBtn')
+    await click('[data-floor="0"]')
+  }
+  await frame('touch-map')
+  const fits = await page
+    .locator('#map')
+    .evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)
+  assert.ok(fits, 'mobile map should fit the screen')
+  await page.locator('#drawing [data-to="wada"]').tap()
+  await page.waitForFunction(() => document.querySelector('#area').textContent === '和田の牢')
+  await frame('touch-wada')
+  await click('#mapBtn')
+  await page.locator('#places [data-to="door"]').tap()
+  await page.locator('#peek').tap()
+  await frame('touch-peek')
+  await page.locator('#openDoor').tap()
+  await page.waitForSelector('#openDoor:has-text("扉を閉じる")')
+  await frame('touch-open')
+  console.log('Six basement destinations, mobile map, peephole and door passed')
   assert.deepEqual(errors, [])
   console.log('OK')
 } finally {

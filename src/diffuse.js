@@ -44,7 +44,7 @@ export function diffuse(m, fog, glow) {
       void main(){
         st=uv;
         vec3 n=normalize(normal), base=tint*color;
-        lit=base*sunlight*max(0.,dot(n,sunDir));
+        lit=base*sunlight*(lamp<0.?0.:max(0.,dot(n,sunDir)));
         ambient=base*(mix(ground,sky,n.y*.5+.5)+vec3(1.,.395,.09)*(lamp<0.?-lamp:lamp*glow));
         shadowPos=(lightMatrix*vec4(position+n*.031,1.)).xyz;
         gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);

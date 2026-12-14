@@ -1,16 +1,17 @@
 import { pollen } from './air.js'
 import { crafts } from './crafts.js'
 import { compositor } from './post.js'
-import { dungeon } from './cells.js'
+import { door, hingeZ } from './cellar-plan.js'
+import { doorPanel, dungeon, stairwell } from './cells.js'
 import { plants } from './plants.js'
 import * as T from 'three'
-import { scene, loadMaterials, finish, time, setDetail, inCellar, fast } from './build.js'
+import { scene, loadMaterials, finish, time, setDetail, inCellar, movingPanel, fast } from './build.js'
 import { createQuality } from './quality.js'
 import { architecture } from './court.js'
 import { ground } from './garden.js'
 import { sky, light, halos } from './light.js'
 import { initUI, advance, updateHud, state } from './ui.js'
-import { move, player as p } from './navigation.js'
+import { move, player as p, advanceDoor, doorState } from './navigation.js'
 import { listen } from './audio.js'
 
 const canvas = document.querySelector('canvas')
@@ -65,11 +66,16 @@ try {
   throw err
 }
 architecture()
-inCellar(dungeon)
+inCellar(stairwell, dungeon, doorPanel)
 ground(compact)
 plants()
 crafts()
 finish()
+const hinge = new T.Group()
+hinge.position.set(door.x, 0, hingeZ)
+movingPanel.position.copy(hinge.position).negate()
+hinge.add(movingPanel)
+scene.add(hinge)
 halos()
 pollen()
 initUI()
@@ -92,6 +98,8 @@ function frame(now) {
   const dt = T.MathUtils.clamp((now - last) * 0.001, 0, slow ? 0.21 : 0.1)
   last = now
   advance(dt)
+  if (advanceDoor(dt)) state.moved = true
+  hinge.rotation.y = (-Math.PI / 2) * T.MathUtils.smoothstep(doorState.progress, 0, 1)
   let f = key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown') + state.touchY
   let r = key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft') + state.touchX
   if (!state.modal && padActive) {
@@ -140,13 +148,17 @@ function frame(now) {
     camera.position.set(p.x, eye + bob, p.z)
     camera.rotation.set(p.pitch, -p.yaw, 0, 'YXZ')
     updateHud()
-    // The only possible view from the dungeon into the courtyard is through
-    // the landing. Keep both layers available for shadow-map updates.
+    // Layer 1 (the stairwell) stays visible from both sides. The first
+    // floor cuts off sightlines from the south half of the courtyard to
+    // the bottom arch. The covered rooms never cast shadows above ground.
     camera.layers.enable(0)
-    if (p.z < -22.5 && !renderer.shadowMap.needsUpdate) {
+    camera.layers.enable(2)
+    if (p.z >= 0 && p.floor < 1) {
+      camera.layers.disable(2)
+    } else if (p.z > -21 || (p.z < -22.5 && !renderer.shadowMap.needsUpdate)) {
       camera.updateMatrixWorld()
       frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-      if (!frustum.intersectsBox(entrance)) camera.layers.disable(0)
+      if (!frustum.intersectsBox(entrance)) camera.layers.disable(p.z > -21 ? 2 : 0)
     }
     fast.value = motion
     setDetail(q.detail)
