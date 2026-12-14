@@ -1,6 +1,17 @@
+import {
+  entranceView,
+  exteriorMarkup,
+  galleryMarkup,
+  courtView,
+  overviewView,
+  overviewMarkup,
+} from './approach-art.js'
+import { well, street, localPoint, corner } from './approach-plan.js'
 import { roomAt, chamber, cells, door } from './cellar-plan.js'
 import { basementView, planMarkup } from './cellar-art.js'
 import {
+  tour,
+  startTour,
   currentLevel,
   places,
   player,
@@ -66,7 +77,14 @@ let lastYaw
 export function updateHud() {
   const title = placeName()
   if ($('#area').textContent !== title) $('#area').textContent = title
-  const showDoor = byDoor() && doorState.progress === Number(doorState.open)
+  const tourBtn = $('#tourBtn')
+  tourBtn.hidden = !tour.active && currentLevel() !== 3
+  const tourLabel = tour.active ? '自動歩行を止める' : '自動で地下牢へ'
+  if ($('#tourBtn span').textContent !== tourLabel) {
+    $('#tourBtn span').textContent = tourLabel
+    icon('#tourBtn', tour.active ? 'pause' : 'play')
+  }
+  const showDoor = !tour.active && byDoor() && doorState.progress === Number(doorState.open)
   $('#doorActions').hidden = !showDoor
   if (showDoor) {
     dismiss()
@@ -87,63 +105,44 @@ export function updateHud() {
 }
 
 function floorPlan(level) {
-  const list = places.filter((d) => d.level === level)
+  const overview = level === 4
+  const list = overview
+    ? ['village', 'gate', 'arch', 'stairs', 'door'].map((id) => places.find((d) => d.id === id))
+    : places.filter((d) => d.level === level)
   all('#floors button').forEach((b) => b.classList.toggle('selected', +b.dataset.floor === level))
-  const rec = (x, z, w, h, fill = 'none', stroke = '#d8c296') =>
-    '<rect x="' +
-    x +
-    '" y="' +
-    z +
-    '" width="' +
-    w +
-    '" height="' +
-    h +
-    '" fill="' +
-    fill +
-    '" stroke="' +
-    stroke +
-    '"/>'
   const cellar = level === 0
-  const { w, h, cx, cz } = cellar ? basementView : { w: 44, h: 56, cx: 0, cz: 4 }
+  const exterior = level === 3
+  const views = [basementView, courtView, { w: 44, h: 56, cx: 0, cz: 4 }, entranceView, overviewView]
+  const { w, h, cx, cz } = views[level]
+  $('#overviewNote').hidden = !overview
   map.classList.toggle('cellar', cellar)
-  $('#map h2').textContent = cellar ? '地下牢の推定図' : '城内見取り図'
-  $('#map .note').hidden = cellar
+  map.classList.toggle('exterior', exterior)
+  $('#map h2').textContent = [
+    '地下牢の推定図',
+    '城内見取り図',
+    '城内見取り図',
+    '城門への道',
+    '村から地下牢へ',
+  ][level]
+  $('#outsideNote').hidden = !exterior
+  $('#insideNote').hidden = level !== 1
+  $('#upperNote').hidden = level !== 2
   $('#cellarNote').hidden = !cellar
-  let g = ''
-  const steps = (x, z) =>
-    Array.from({ length: 13 }, (_, i) => rec(x, z + i * 0.57, 2.3, 0.57, '#756448')).join('')
-  if (cellar) {
-    g = planMarkup(false, doorState.open)
-  } else {
-    g += rec(-18, -22, 36, 44, '#615843') + rec(-14, -18, 28, 36, level === 1 ? '#34362e' : '#23231e')
-    for (let s of [-1, 1]) {
-      for (let i = -18; i <= 18; i += 4) {
-        g += rec(s * 14 - 0.4, i - 0.4, 0.8, 0.8, '#ecd6a7')
-        if (i >= -14 && i <= 14) g += rec(i - 0.4, s * 18 - 0.4, 0.8, 0.8, '#ecd6a7')
-      }
-      if (level === 1)
-        for (let j of [-1, 1]) g += rec(j * 4.2 - 2.95, s * 10.8 - 4.68, 5.9, 9.36, '#4e6040', '#819367')
-      g += steps(s * 8 - 1.15, s * 14 - 3.5)
-    }
-    if (level === 1) {
-      g +=
-        rec(-6.64, -5.23, 13.28, 10.46, '#325056', '#9bc6c6') +
-        rec(-0.92, -5.6, 1.84, 11.2, '#88785e') +
-        rec(-7, -1, 14, 2, '#88785e') +
-        rec(-3.2, -2.7, 6.4, 5.4, '#88785e')
-      g += rec(-4.88, 22, 9.76, 7.9, '#534b38') + rec(-1.45, -23.45, 2.9, 1.5, '#8a7955')
-    }
-  }
-  const here = currentLevel() === level
-  const px = player.x,
-    pz = player.z
+  let g
+  if (overview) g = overviewMarkup(doorState.open)
+  else if (exterior) g = exteriorMarkup()
+  else if (cellar) g = planMarkup(false, doorState.open)
+  else g = galleryMarkup(level)
+  const here = overview || currentLevel() === level
+  const [px, pz] = exterior ? localPoint(player.x, player.z) : [player.x, player.z]
+  const yaw = player.yaw + (exterior ? corner.angle : 0)
   const marker = here
     ? '<g transform="translate(' +
       px +
       ' ' +
       pz +
       ') rotate(' +
-      (player.yaw * 180) / PI +
+      (yaw * 180) / PI +
       ') scale(' +
       w / (cellar ? 57 : 44) +
       ')"><path d="M0 -3.3 L1.6 0 H-1.6Z" fill="#94dcff" stroke="none"/><circle r="1.15" fill="#62bcfb" stroke="white" stroke-width=".28"/></g>'
@@ -155,17 +154,18 @@ function floorPlan(level) {
     // Centre each room number inside the room, clear of its doorway.
     // The arrow always follows the exact position and bearing of the camera.
     const room = cellar && roomAt(d.x, d.z)
-    const pin = cells.includes(room) || room === chamber ? room : d
-    const x = pin.x + (d.id === 'door' ? 0.79 : d.id === 'jail' ? 1.26 : pin === chamber ? 0.82 : 0),
-      z = pin.z
+    const pin = d.id === 'well' ? well : cells.includes(room) || room === chamber ? room : d
+    const [pinX, pinZ] = exterior && pin !== well ? localPoint(pin.x, pin.z) : [pin.x, pin.z]
+    const x = pinX + (d.id === 'door' ? 0.79 : d.id === 'jail' ? 1.26 : pin === chamber ? 0.82 : 0),
+      z = pinZ
     const left = 50 + 100 * ((x - cx) / w),
       top = 50 + (100 * (z - cz)) / h
     const close =
       here &&
       (!cellar || room === roomAt(px, pz)) &&
       Math.hypot(x - px, z - pz) < w * (cellar ? 0.076 : 0.074)
-    const offset = close && !cellar ? 10 : 0
-    const active = close && cellar ? ' class="nearby"' : ''
+    const offset = close && level === 2 ? 10 : 0
+    const active = close && level !== 2 ? ' class="nearby"' : ''
     pins +=
       '<button ' +
       attr +
@@ -199,7 +199,17 @@ function floorPlan(level) {
   $('#places').innerHTML =
     links +
     (here ? '<div class="legend"><i></i>現在地</div>' : '') +
-    (cellar ? '<div class="legend route">奥への道順</div>' : '')
+    (level === 2
+      ? ''
+      : '<div class="legend route">' + (cellar ? '奥への道順' : '地下牢への道順') + '</div>') +
+    (overview ? '<button id="fromVillage">村から自動で歩く</button>' : '')
+  if (overview)
+    $('#fromVillage').onclick = () => {
+      map.close()
+      startTour(true)
+      state.instant = state.moved = true
+      dismiss()
+    }
   for (const btn of all('[data-to]')) {
     btn.onclick = () => {
       teleport(places.find((d) => d.id === btn.dataset.to))
@@ -217,9 +227,9 @@ function reset() {
   state.touchX = state.touchY = 0
   $('#stick div').style.transform = ''
 }
-function openMap() {
+function openMap(level = currentLevel()) {
   reset()
-  floorPlan(currentLevel())
+  floorPlan(level)
   map.showModal()
 }
 const clean = () => {
@@ -247,7 +257,18 @@ export function initUI() {
       } catch {}
     }
   setHour(state.hour)
-  $('#mapBtn').onclick = openMap
+  $('#mapBtn').onclick = () => openMap()
+  $('#tourBtn').onclick = () => {
+    if (tour.active) tour.active = false
+    else {
+      startTour(localPoint(player.x, player.z)[1] >= street.start)
+      state.instant = true
+    }
+    reset()
+    dismiss()
+    state.moved = true
+    $('#scene').focus()
+  }
   $('#peek').onclick = () => {
     if (!peek()) return
     reset()
@@ -303,6 +324,11 @@ export function initUI() {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     if (e.code === 'KeyM' && !guide.open && !e.repeat) map.open ? map.close() : openMap()
     if (state.modal) return
+    if (e.code === 'Escape' && tour.active) {
+      tour.active = false
+      state.moved = true
+    }
+    if (tour.active && (e.code === 'KeyF' || e.code === 'KeyE')) return
     if (!e.repeat && e.code === 'KeyF') $('#peek').click()
     if (!e.repeat && e.code === 'KeyE') $('#openDoor').click()
     if (e.code === 'KeyH' && !e.repeat) clean()
@@ -327,6 +353,7 @@ export function initUI() {
     if (e.pointerId !== drag?.id) return
     let x = e.clientX - drag.x,
       y = e.clientY - drag.y
+    if (x || y) tour.active = false
     let factor = 1.52 / Math.min(innerHeight, innerWidth)
     player.yaw -= x * factor
     player.pitch = clamp(player.pitch + y * factor, -1.45, 1.46)
@@ -371,17 +398,27 @@ export function initUI() {
   // A shared link can start in the cellar or with the floor guide open.
   function followLink() {
     const hash = location.hash.slice(1)
-    const showPlan = hash === 'cellar-map'
-    const id = showPlan ? 'corridor' : hash === 'peek' ? 'door' : hash
+    const links = new Map([
+      ['tour', 'village'],
+      ['entry-map', 'entrance'],
+      ['route-map', 'village'],
+      ['cellar-map', 'corridor'],
+      ['peek', 'door'],
+    ])
+    const id = links.get(hash) ?? hash
     const place = places.find((d) => d.id === id)
     if (!place) return
     if (guide.open) guide.close()
     if (map.open) map.close()
     reset()
-    teleport(place)
+    if (hash === 'tour') {
+      startTour(true)
+      dismiss()
+    } else teleport(place)
     if (hash === 'peek') peek()
     state.moved = state.instant = true
-    if (showPlan) openMap()
+    if (hash === 'route-map') openMap(4)
+    else if (hash === 'entry-map' || hash === 'cellar-map') openMap()
   }
   window.addEventListener('hashchange', followLink)
   followLink()

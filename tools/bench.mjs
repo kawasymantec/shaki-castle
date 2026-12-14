@@ -41,7 +41,7 @@ try {
     })
   })
   const start = Date.now()
-  await page.goto('http://localhost/')
+  await page.goto('http://localhost/#garden')
   await page.waitForSelector('body[data-ready]', { timeout: 60000 })
   const sync = () =>
     page.evaluate(() => {

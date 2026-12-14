@@ -91,7 +91,7 @@ function branch(from, to, r, r1, n) {
     return [p.x, p.y, p.z, u * r * TAU, v * l, d.x, d.y, d.z]
   })
 }
-function clump(x, y, z, r, h, col, cards = 11, lum = 1) {
+export function clump(x, y, z, r, h, col, cards = 11, lum = 1) {
   for (let i = 0; i < cards; i++) {
     const t = rand(0, TAU),
       a = rand(-0.62, 1.25),
@@ -125,7 +125,7 @@ function clump(x, y, z, r, h, col, cards = 11, lum = 1) {
     )
   }
 }
-function tree(x, z, h, r, col) {
+export function tree(x, z, h, r, col) {
   const origin = vec(x, 0.06, z),
     elbow = vec(x + 0.13, h * 0.17, z - 0.21),
     crotch = vec(x - 0.12, h * 0.35, z + 0.06)
@@ -226,7 +226,7 @@ function flowers(x, y, z, r, col, count) {
     }
   }
 }
-function pot(x, y, z, r) {
+export function pot(x, y, z, r) {
   post('clay', x, y, z, r * 0.61, r * 1.24, r, 10)
   post('clay', x, y + r * 1.16, z, r * 1.08, r * 0.174, r * 1.05, 10)
   post('shade', x, y + r * 1.323, z, r * 0.96, 0.01, r * 0.96, 10)

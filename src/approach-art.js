@@ -1,0 +1,118 @@
+import { planMarkup } from './cellar-art.js'
+import {
+  path,
+  well,
+  wicket,
+  street,
+  forecourt,
+  stepEnd,
+  basin,
+  corner,
+  worldPoint,
+  exteriorPath,
+  vestibulePath,
+  courtPath,
+} from './approach-plan.js'
+
+// Draw the approach aligned with the street. Rotate it into its real position
+// on the court plan. Both drawings and the walk share the same waypoints.
+export const entranceView = { w: 36, h: 48, cx: 0, cz: 49 }
+export const courtView = { w: 51, h: 62, cx: 5, cz: 6 }
+function routeMarkup(points) {
+  const [x, z] = points.at(-1)
+  return `<g stroke="#ffcd76" stroke-width=".33">
+    <polyline points="${points.join(' ')}" stroke-dasharray=".54 .68"/>
+    <path d="M-0.75 1L0 0 .75 1" transform="translate(${x} ${z})"/></g>`
+}
+function cornerMarkup() {
+  const { x, z, angle, join } = corner
+  const points = [exteriorPath.at(-1), ...vestibulePath].map(([u, v]) => worldPoint(u, v))
+  return (
+    `<g transform="translate(${x} ${z}) rotate(${(-angle * 180) / Math.PI}) translate(0 ${-join})">
+    <path d="M-2.82 17L-1.56 19V22H-4.9V29.76H4.9V22H1.56V19L2.82 17" fill="#615843"/>
+    <circle cx="0" cy="${basin.z}" r="${basin.r}" fill="#325056" stroke-width=".25"/>
+    ${rect(wicket.x - wicket.width / 2, wicket.z - 0.37, wicket.width, 0.74, '#ba9762')}
+    </g>` + routeMarkup([...points, ...courtPath])
+  )
+}
+export function exteriorMarkup(sheet = false) {
+  const { half, tread, count } = forecourt
+  const { start, end, half: lane } = street
+  let g =
+    rect(-10.58, stepEnd, 21.16, start - stepEnd, '#534b38') +
+    rect(-lane, start, 2 * lane, end - start, '#534b38') +
+    rect(-5.55, wicket.z, 11.1, forecourt.top - wicket.z, '#66593f') +
+    (sheet ? '' : rect(-4.9, 25, 9.8, wicket.z - 25, '#534b38')) +
+    rect(wicket.x - wicket.width / 2, wicket.z - 0.37, wicket.width, 0.74, '#ba9762')
+  for (let i = 0; i < count; i++) g += rect(-half, forecourt.top + i * tread, half * 2, tread, '#8c7958')
+  for (const s of [-1, 1]) {
+    g += rect(
+      s * 6.59 - 3.92,
+      forecourt.top,
+      7.84,
+      stepEnd - forecourt.top,
+      s < 0 ? '#48563d' : '#585243',
+      '#819367',
+    )
+    g += rect(s * 8.43 - 2.1, 39.14, 4.2, start - 39.14, '#393529', '#877657')
+    for (let j = 0; j < 4; j++)
+      g += rect(s * (lane + 2.9) - 2.9, start + 6 * j, 5.8, 5.95, '#393529', '#877657')
+  }
+  g += rect(well.x - well.w / 2, well.z - well.d / 2, well.w, well.d, '#325056')
+  if (sheet) return g + routeMarkup(exteriorPath)
+  return (
+    g +
+    `<g fill="#f7e7c6" stroke="none" font-size="1.6">
+      <text x="1.4" y="28.1">城内へ</text><text x="3.8" y="34.2">石段</text>
+    </g>` +
+    routeMarkup([...exteriorPath, [wicket.x, 27.3]])
+  )
+}
+
+function rect(x, z, w, h, fill = 'none', stroke = '#d8c296') {
+  return `<rect x="${+x.toFixed(3)}" y="${+z.toFixed(3)}" width="${+w.toFixed(3)}" height="${+h.toFixed(3)}" fill="${fill}" stroke="${stroke}"/>`
+}
+export function galleryMarkup(level) {
+  let g = ''
+  const steps = (x, z) =>
+    Array.from({ length: 13 }, (_, i) => rect(x, z + i * 0.57, 2.3, 0.57, '#756448')).join('')
+  g += rect(-18, -22, 36, 44, '#615843') + rect(-14, -18, 28, 36, level === 1 ? '#34362e' : '#23231e')
+  for (let s of [-1, 1]) {
+    for (let i = -18; i <= 18; i += 4) {
+      g += rect(s * 14 - 0.4, i - 0.4, 0.8, 0.8, '#ecd6a7')
+      if (i >= -14 && i <= 14) g += rect(i - 0.4, s * 18 - 0.4, 0.8, 0.8, '#ecd6a7')
+    }
+    if (level === 1)
+      for (let j of [-1, 1]) g += rect(j * 4.2 - 2.95, s * 10.8 - 4.68, 5.9, 9.36, '#4e6040', '#819367')
+    g += steps(s * 8 - 1.15, s * 14 - 3.5)
+  }
+  if (level === 1) {
+    g +=
+      rect(-6.64, -5.23, 13.28, 10.46, '#325056', '#9bc6c6') +
+      rect(-0.92, -5.6, 1.84, 11.2, '#88785e') +
+      rect(-7, -1, 14, 2, '#88785e') +
+      rect(-3.2, -2.7, 6.4, 5.4, '#88785e')
+    g += rect(-1.45, -23.45, 2.9, 1.5, '#8a7955') + cornerMarkup()
+  }
+
+  return g
+}
+
+export const overviewView = { w: 93, h: 124, cx: 20, cz: 6 }
+export function overviewMarkup(opened = false, print = false) {
+  const { x, z, angle, join } = corner
+  const points = path.map((pair) => pair.map((n) => +n.toFixed(3))).join(' ')
+  return `<g transform="translate(${x} ${z}) rotate(${(-angle * 180) / Math.PI}) translate(0 ${-join})">${exteriorMarkup(true)}</g>
+      ${galleryMarkup(1)}
+      ${planMarkup(false, opened, true)}
+      <polyline points="${points}" fill="none" stroke="#41311d" stroke-width="${print ? 0.55 : 1.18}"/>
+      <polyline points="${points}" fill="none" stroke="#ffcf82" stroke-width="${print ? 0.33 : 0.77}" stroke-dasharray="${print ? '.54 .68' : '.87 1.21'}"/>
+      <g fill="#ffe1a6" stroke="#312a1d" stroke-width=".08">
+        <path d="M-.82 -42L1.25 -43.2 -.82 -44.4 -.37 -43.2Z"/>
+        <path d="M-1.1 -33L0 -35 1.1 -33 0 -33.4Z"/>
+        <path d="M14.9 0L16 -2 17.1 0 16 -.4Z"/>
+        <path d="M9 -21.2L7 -20.1 9 -19 8.6 -20.1Z"/>
+        <path d="M0 -1.3L1.1 .85 0 .48 -1.1 .85Z" transform="translate(36 41.1) rotate(-45)"/>
+      </g>
+`
+}

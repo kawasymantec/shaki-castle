@@ -1,3 +1,4 @@
+import { localPoint } from './approach-plan.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import {
@@ -37,6 +38,7 @@ function pond(compact) {
     multisample: 0,
   })
   water.camera.layers.enable(1)
+  water.camera.layers.enable(4)
   const m = water.material
   Object.assign(m.uniforms, { clock: time, daylight, noiseTexture: { value: mats.pave.normalMap } })
   m.vertexShader =
@@ -76,7 +78,12 @@ function pond(compact) {
   let lastLight = -1,
     coarse = true
   water.onBeforeRender = function (r, s, c) {
-    if (c.position.y <= this.position.y || c.position.z < -22) return
+    if (
+      c.position.y <= this.position.y ||
+      c.position.z < -22 ||
+      localPoint(c.position.x, c.position.z)[1] > 22
+    )
+      return
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse))
     if (!frustum.intersectsBox(bounds)) return
     const moving = fast.value

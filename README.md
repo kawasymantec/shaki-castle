@@ -2,18 +2,23 @@
 
 『VIVANT』に登場するシャキ城をイメージした、個人制作の非公式ウォークスルーです。Three.js と WebGL 2 を使用しています。TBS の映像、俳優の姿や音声、番組ロゴは使用していません。
 
-[中庭から歩く](https://kawasymantec.github.io/shaki-castle/)　·　[地下通路から歩く](https://kawasymantec.github.io/shaki-castle/#corridor)　·　[扉から覗く](https://kawasymantec.github.io/shaki-castle/#peek)　·　[地下の見取り図を開く](https://kawasymantec.github.io/shaki-castle/#cellar-map)　·　[図だけを見る（SVG）](https://kawasymantec.github.io/shaki-castle/cellar.svg)
+[城門前から歩く](https://kawasymantec.github.io/shaki-castle/)　·　[村から地下牢まで自動で歩く](https://kawasymantec.github.io/shaki-castle/#tour)　·　[全体図を開く](https://kawasymantec.github.io/shaki-castle/#route-map)　·　[経路図だけを見る（SVG）](https://kawasymantec.github.io/shaki-castle/route.svg)
 
-[![夕暮れの中庭と石の回廊](./courtyard.jpg)](https://kawasymantec.github.io/shaki-castle/)
+[中庭から歩く](https://kawasymantec.github.io/shaki-castle/#garden)　·　[地下通路から歩く](https://kawasymantec.github.io/shaki-castle/#corridor)　·　[扉から覗く](https://kawasymantec.github.io/shaki-castle/#peek)　·　[地下の見取り図を開く](https://kawasymantec.github.io/shaki-castle/#cellar-map)　·　[図だけを見る（SVG）](https://kawasymantec.github.io/shaki-castle/cellar.svg)
+
+[![夕暮れの中庭と石の回廊](./courtyard.jpg)](https://kawasymantec.github.io/shaki-castle/#garden)
 
 ## 遊び方
 
 WebGL 2 対応のブラウザーで開いてください。スマートフォンは横向きにすると回廊を広く見渡せます。
 
+- 最初の場所は城門前です。さらに手前の[オルコ村の坂道](https://kawasymantec.github.io/shaki-castle/#village)から歩くと、右側に[井戸](https://kawasymantec.github.io/shaki-castle/#well)があります。
+- 門前の石段を上り、建物の角にある大門の小さなくぐり戸を通ります。[大門の間](https://kawasymantec.github.io/shaki-castle/#gate)で八角形の水盤を回り、アーチを抜けて右へ。中庭を左手に[一階の回廊](https://kawasymantec.github.io/shaki-castle/#arch)を進み、奥の角を左に曲がると、右手の壁に地下へ下りる階段があります。
+- 城外の「自動で地下牢へ」か、見取り図の「全体」から「村から自動で歩く」を選ぶと、地下牢の扉の前まで歩きます。見取り図を開くと一時停止します。移動、見回す操作、Esc、または停止ボタンで手動に切り替えられます。
 - 移動は WASD または矢印キーです。Shift を押しながらで速く進みます。ドラッグで見回します。
 - タッチ画面では左下のスティックで歩き、ほかの場所をスワイプして見回します。
 - ブラウザーが標準配列として認識するゲームパッドでは、左スティックで移動し、右で見回せます。
-- M または「見取り図」で階を選び、場所の名前か番号を押すと移動します。水色の矢印は現在地と視線の向きです。
+- M または「見取り図」で階を選び、場所の名前か番号を押すと移動します。水色の矢印は現在地と視線の向きです。金色の点線は散策用の経路です。
 - 地下へは、一階の「地下への階段」から正面へ下ります。通路をしばらく進むと右手に[覗き穴付きの扉](https://kawasymantec.github.io/shaki-castle/#door)があります。中庭の北西と南東の階段は二階へ続きます。
 - 扉の前で「覗く」（F）を選ぶと、覗き穴に視点が合います。「扉を開ける」（E）を押して前進すると、左手に5室の牢、右の壁沿いに看守の机と椅子が見えます。扉の動く範囲から離れると、同じキーで閉められます。見取り図から室内に直接移動した場合は扉が開いています。
 - 時刻は下部の目盛りか時間帯の文字で変更します。再生中は一日が約109秒で進みます。画面右上のスピーカーで環境音をオンにできます。
@@ -29,7 +34,7 @@ WebGL 2 対応のブラウザーで開いてください。スマートフォン
 | 軽量 | 移動中は最も低い解像度の上限を使い、静止時も一部の陰影や光のにじみを省きます。 |
 | 高画質 | 静止時の解像度の上限を上げます。ハードウェア描画では輪郭を滑らかにして、水や風の動きも続けます。 |
 
-自動と軽量では、時刻の再生も操作も止まると3Dの再描画を休止します。移動中は水面の映り込みを再利用し、立ち止まると現在の視点に合わせます。地下牢では、階段の出口が視界に入らないときは影を更新する場合を除いて地上の描画を省きます。
+自動と軽量では、時刻の再生も操作も止まると3Dの再描画を休止します。城外にいる間は水面の反射を再計算せず、中庭の植栽の描画を省きます。城内の移動中は水面の映り込みを再利用し、立ち止まると現在の視点に合わせます。地下牢では、階段の出口が視界に入らないときは影を更新する場合を除いて地上の描画を省きます。
 
 [中庭の描画比較](https://kawasymantec.github.io/shaki-castle/compare/) で、水面の反射、光のにじみ、夕日の光芒、接地の陰影を同じ視点で比較できます。画像は比較ページを開いたときだけ読み込みます。
 
@@ -37,7 +42,16 @@ WebGL 2 対応のブラウザーで開いてください。スマートフォン
 
 [TBSのロケ地紹介](https://www.tbs.co.jp/VIVANT_tbs/azerbaijan/#location2)にあるシェキ・キャラバンサライの写真を参照し、二層のアーチ、木の手すり、石のテラスを囲む水盤、門、煉瓦の回廊を立体化しました。参考にした建築写真には [Wikimediaのシェキの隊商宿](https://en.wikipedia.org/wiki/Shaki_Caravanserai) も含まれます。
 
-[宮崎陽平さんの撮影地紹介](https://www.instagram.com/p/DemEtg-Cfrb/)によると、城門から中はキャラバンサライ、地下牢は緑山スタジオで撮影されました。この作品では、別々の撮影場所を中庭の北側の階段でつないでいます。南の大門、植栽、装飾、眺望なども散策用に構成しました。歩ける範囲は門の内側から中庭、上下の回廊と地下牢です。実在の建物の案内には使えません。
+### 村から大門、一階の回廊へ
+
+| 写真や記事で確認できること | 散策での表現 |
+| --- | --- |
+| [TBSのオルコ村紹介](https://www.tbs.co.jp/VIVANT_tbs/azerbaijan/#location5)によると、村から門までの道はラヒジ、バスカル、シェキの3地点を合成しています。[宮崎陽平監督の撮影写真](https://x.com/ist_yohei/status/2111428659395559751)にも別々の道と門が写っています。 | 石造りの家が並ぶ坂道から、石段のある城門前まで続けて歩けるようにしました。 |
+| [合成前後を比較した投稿](https://x.com/Kwm0GGHGK6qZayk/status/2111549763011449100)と[バスカルの現地写真との比較](https://x.com/glicinasoro/status/2100271485248274824)では、門へ向かう道の右側に低い石造りの覆いがあります。 | 坂道の右側に、丸い屋根のある井戸を置きました。 |
+| [TBSの第20話の門と回廊](https://www.tbs.co.jp/VIVANT_tbs/azerbaijan/#location2)に写る大門は、建物の角を斜めに切った面にあります。向かって左寄りに小さなくぐり戸があります。 | 大きな扉を閉じたまま、くぐり戸を通って出入りできます。門は中庭を囲む二辺の回廊の接点に通じています。 |
+| [現地の入口と中庭の写真](https://note.com/whereistheutopia/n/n20f52b5fb28b)と[スケッチを含む滞在記](https://note.com/mm_satoko/n/n4e1bd3a97a8b)には、ドームの下の八角形の水盤と、アーチの続く回廊が写っています。 | 大門の間では水盤の左右を歩けます。中庭を囲む一階の回廊にアーチを連ね、地下への経路にも使いました。 |
+
+**推定した点**　公式写真では、こちらに向かって走る人物の左手側から光が入っています。そこで中庭を左手に見る回廊を案内経路に選びました。門から地下階段までの曲がり方を連続して確認できる資料は見つかっていません。[撮影地紹介](https://www.instagram.com/p/DemEtg-Cfrb/)によると地下牢は緑山スタジオです。門を図の右下に置いたこと、井戸から門までの距離、階段や地下牢の接続位置は散策用の設定です。実在の建物の案内には使えません。
 
 ### 地下牢の推定図
 
@@ -70,8 +84,9 @@ npm run offline
 ```
 
 - build は通常配信用の dist を作ります。offline は dist と素材埋め込み済みの Shaki-Castle.html を作ります。
-- npm test は各移動先、扉の覗き位置と開閉、5室への出入り、机や椅子との衝突、奥の部屋への往復、階段、門、鉄格子、水盤の通行判定と、画質の自動調整を検証します。単体版のブラウザーテストは node tools/browser.mjs で実行できます。Chromium のパスが /usr/bin/chromium 以外なら環境変数 CHROME で指定してください。
+- npm test は各移動先、村と地下の徒歩での往復、角のくぐり戸、井戸と水盤の通行判定、自動歩行と到着時の視線、扉の覗き位置と開閉、5室への出入り、机や椅子との衝突、奥の部屋への往復、階段、門、鉄格子、水盤の通行判定と、画質の自動調整を検証します。単体版のブラウザーテストは node tools/browser.mjs で実行できます。Chromium のパスが /usr/bin/chromium 以外なら環境変数 CHROME で指定してください。
 - `node tools/bench.mjs docs` は Chromium のソフトウェア描画で、中庭と地下牢の視点を左右に振るテストです。表示領域を 1280 × 800 に固定し、32 フレームのうち最初の 6 フレームを除いて集計します。自動調整後の内部画素数も出力します。実機の GPU 性能はこの数値からは分かりません。
+- 入口の配置と経路は src/approach-plan.js、村と外壁は src/approach.js にあります。自動歩行と見取り図は同じ経路を使います。src/approach-art.js の図を tools/route.mjs でも使い、全体の経路図を route.svg に出力します。
 - 地下の配置は src/cellar-plan.js、立体は src/cells.js、見取り図は src/cellar-art.js から生成します。通常のビルドで tools/plan.mjs の印刷用レイアウトも cellar.svg に出力します。
 - 質感のデータは public/art に加工済みの状態で含まれています。tools/textures.sh は原素材から再加工する際の参考スクリプトです。通常のビルドで実行する必要はありません。
 

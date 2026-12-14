@@ -3,7 +3,7 @@ import { rooms, cells, chamber, walls, jambs, route, door, openDoor, desk, seat 
 export const basementView = { w: 32, h: 32, cx: 12.3, cz: -36 }
 
 // The in-game plan and print sheet share the same metric coordinates.
-export function planMarkup(print = false, opened = false) {
+export function planMarkup(print = false, opened = false, overview = false) {
   const fmt = (v) => +v.toFixed(3)
   const box = ({ x, z, w, d }, fill) =>
     `<rect x="${fmt(x - w / 2)}" y="${fmt(z - d / 2)}" width="${fmt(w)}" height="${fmt(d)}" fill="${fill}"/>`
@@ -34,6 +34,7 @@ export function planMarkup(print = false, opened = false) {
   g += box(desk, '#d4a76b') + box(seat, '#dfc898')
   g +=
     '<path d="M6.33 -41.55v-.72h.81v.72M5.85 -40.55h.62m.5 -.1h.45" fill="none" stroke="#765334" stroke-width=".1"/>'
+  if (overview) return g + '</g>'
   g += label(0, -49.66, 'N', 0.86) + label(0, -20.92, '一階へ', 0.93)
   g +=
     '<path d="M1.9 -26.3H4 M1.9 -32.4H4 M1.6 -42.3L3.52 -35.68H6.09 M7 -40.72L9 -38.05H11" stroke="#d5b881" stroke-width=".072" fill="none"/>'

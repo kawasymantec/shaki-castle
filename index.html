@@ -68,7 +68,7 @@
           </div>
         </div>
         <div class="location">
-          <svg><use href="#pin" /></svg><span id="area">中庭</span>
+          <svg><use href="#pin" /></svg><span id="area">城門前</span>
         </div>
         <nav>
           <button
@@ -91,6 +91,9 @@
       <div id="stick"><div></div></div>
       <button id="mapBtn" class="panel">
         <svg><use href="#mapIcon" /></svg>見取り図
+      </button>
+      <button id="tourBtn" class="panel">
+        <svg><use href="#play" /></svg><span>自動で地下牢へ</span>
       </button>
       <div id="timebox" class="panel">
         <div class="reading">
@@ -144,14 +147,24 @@
         <div class="eyebrow">FLOOR GUIDE</div>
         <h2>城内見取り図</h2>
         <div id="floors">
-          <button data-floor="0">地下</button><button data-floor="1">一階</button
-          ><button data-floor="2">二階</button>
+          <button data-floor="4">全体</button><button data-floor="3">城外</button
+          ><button data-floor="1">一階</button> <button data-floor="2">二階</button
+          ><button data-floor="0">地下</button>
         </div>
         <div id="mapBody">
           <div id="drawing"></div>
           <div id="places"></div>
         </div>
-        <p class="note">
+        <p class="note" id="overviewNote" hidden>
+          右下の坂道から角の大門を通り、中庭を囲む回廊を進みます。点線は散策用の推定経路です。地点の名前か番号を選ぶと移動できます。
+        </p>
+        <p class="note" id="outsideNote">
+          坂道の右手に井戸があります。石段を上り、建物の角にある大門のくぐり戸から入ります。<br />坂道から門までの距離は推定です。
+        </p>
+        <p class="note" id="insideNote" hidden>
+          八角形の水盤を回り、アーチの先で右へ。中庭を左手に一階の回廊を進み、奥の角で左に曲がります。点線は地下階段までの推定経路です。
+        </p>
+        <p class="note" id="upperNote" hidden>
           行き先を選ぶと、その場所へ移動します。<br />ロケ地と劇中の描写を参考にした創作配置です。
         </p>
         <p class="note" id="cellarNote" hidden>
@@ -184,6 +197,8 @@
           <dd>左スティックで移動、右で見回す</dd>
           <dt>場所を選ぶ</dt>
           <dd>見取り図から移動（M）</dd>
+          <dt>自動歩行</dt>
+          <dd>城外で「自動で地下牢へ」を押すと、扉まで歩きます。移動や見回す操作で止まります。</dd>
           <dt>地下牢の扉</dt>
           <dd>扉に近づいて F で覗き、E で開閉。画面のボタンでも操作できます。</dd>
           <dt>時間を変える</dt>

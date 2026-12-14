@@ -866,3 +866,60 @@ button[hidden] {
     align-items: center;
   }
 }
+#tourBtn:not([hidden]) {
+  display: flex;
+  position: absolute;
+  left: var(--edge);
+  bottom: calc(var(--bottom) + 70px);
+  min-height: 43px;
+  gap: 9px;
+  padding: 0 17px;
+  color: var(--gold);
+  font-size: 13px;
+  border-radius: 28px;
+  background-color: #281e13a8;
+  border-color: #ffdd9b80;
+}
+#tourBtn svg {
+  width: 17px;
+}
+#tourBtn:hover {
+  background-color: #705534;
+}
+@media (pointer: coarse), (max-width: 915px) {
+  #tourBtn:not([hidden]) {
+    left: auto;
+    right: var(--edge);
+    bottom: calc(var(--bottom) + 108px);
+  }
+}
+@media (max-width: 715px) {
+  #tourBtn:not([hidden]) {
+    bottom: calc(var(--bottom) + 135px);
+    min-height: 41px;
+    font-size: 12px;
+    padding: 0 14px;
+  }
+}
+@media (max-height: 530px) {
+  #tourBtn:not([hidden]) {
+    left: auto;
+    right: var(--edge);
+    bottom: calc(var(--bottom) + 59px);
+  }
+}
+#places #fromVillage {
+  align-self: flex-start;
+  margin-top: 12px;
+  border: 1px solid #ffdd9b80;
+  border-radius: 24px;
+  color: var(--gold);
+  padding: 10px;
+  justify-content: center;
+}
+@media (max-width: 480px) {
+  #places #fromVillage {
+    font-size: 11px;
+    padding: 9px 6px;
+  }
+}

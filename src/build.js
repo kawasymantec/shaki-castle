@@ -185,6 +185,16 @@ export function world(x, y, z) {
 const batches = new Map(),
   lods = []
 let zone = 'outside'
+export function inApproach(build) {
+  const previous = seed
+  try {
+    zone = 'approach'
+    build()
+  } finally {
+    zone = 'outside'
+    seed = previous
+  }
+}
 export const movingPanel = new T.Group()
 export function inCellar(buildStairs, buildRooms, buildPanel) {
   try {
@@ -408,7 +418,7 @@ export function finish() {
         x = b.p[t],
         y = b.p[t + 1],
         z = b.p[t + 2]
-      const recess = clamp(max(abs(x) - 13.9, abs(z) - 17.9) / 4)
+      const recess = b.zone === 'approach' ? 0.06 : clamp(max(abs(x) - 13.9, abs(z) - 17.9) / 4)
       const dungeon = z < -21.58 && (b.zone === 'cellar' || abs(x) < 6) && y < 4.3
       const az = dungeon ? 0.138 : 1 - recess * 0.61
       const child = pow(clamp(1 - abs(y - 0.38) / 0.75), 3)
@@ -446,6 +456,8 @@ export function finish() {
       : diffuse(material, scene.fog, glow)
     lods.push({ mesh, full: geo, balanced, lite, material, quick })
     if (b.zone === 'stairwell') mesh.layers.set(1)
+    if (b.zone === 'approach') mesh.layers.set(3)
+    if (b.zone === 'outside' && ['bark', 'leaf', 'blade', 'grass'].includes(name)) mesh.layers.set(4)
     if (b.zone === 'cellar' || b.zone === 'panel') mesh.layers.set(2)
     mesh.name = name
     mesh.castShadow =

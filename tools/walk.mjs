@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 import {
   player as p,
   move,
+  tour,
+  startTour,
+  advanceTour,
+  byDoor,
   teleport,
   places,
   currentLevel,
@@ -12,6 +16,17 @@ import {
   advanceDoor,
   peek,
 } from '../src/navigation.js'
+import {
+  path,
+  worldPoint,
+  localPoint,
+  corner,
+  well,
+  wicket,
+  basin,
+  forecourt,
+  squareHeight,
+} from '../src/approach-plan.js'
 import { high } from '../src/court.js'
 import { cells, route, chair, roomAt, hall, door, desk, seat, openDoor } from '../src/cellar-plan.js'
 import { jailY } from '../src/cells.js'
@@ -25,12 +40,81 @@ for (const x of places) {
   move(0.01, 0)
   equal(p.x, x.x + 0.01)
 }
-teleport(places.find((d) => d.id === 'stairs'))
 function walkTo(x, z) {
   move(x - p.x, z - p.z)
   equal(p.x, x)
   equal(p.z, z)
 }
+const go = (id) => teleport(places.find((d) => d.id === id))
+go('village')
+let previousHeight = p.floor
+for (const [x, z] of path) {
+  walkTo(x, z)
+  const [, v] = localPoint(x, z)
+  if (v >= wicket.z) {
+    assert.ok(p.floor >= previousHeight, 'no drop on the approach')
+    if (v >= forecourt.top + forecourt.tread * forecourt.count && v < 48) equal(p.floor, squareHeight)
+    previousHeight = p.floor
+  }
+  if (z > 0 && v < corner.join - 0.1) assert.equal(currentLevel(), 1)
+}
+assert.ok(byDoor())
+for (const point of [...path].reverse()) walkTo(...point)
+assert.equal(currentLevel(), 3)
+function pushAt(u, v) {
+  const [x, z] = worldPoint(u, v)
+  move(x - p.x, z - p.z)
+  return localPoint(p.x, p.z)
+}
+// Both sides of the basin and both galleries open onto the same corner.
+go('gate')
+for (const [x, z] of [
+  [1.78, 28.3],
+  [1.78, 24.9],
+  [0, 23.25],
+  [0, corner.join],
+])
+  walkTo(...worldPoint(x, z))
+walkTo(-16, 20)
+walkTo(16, 20)
+walkTo(16, -20)
+assert.equal(placeName(), '石の回廊')
+go('entrance')
+walkTo(...worldPoint(1.46, 31.32))
+assert.ok(pushAt(1.46, 28.8)[1] > 30.2, 'walk only through the open wicket')
+go('entrance')
+const [u, v] = pushAt(well.x, well.z)
+assert.ok(Math.abs(u - well.x) > well.w / 2 || Math.abs(v - well.z) > well.d / 2, 'the stone well is solid')
+go('gate')
+const [a, b] = pushAt(basin.x, basin.z)
+assert.ok(Math.hypot(a - basin.x, b - basin.z) > basin.r, 'the fountain has to be walked around')
+for (const dt of [1 / 60, 0.21]) {
+  startTour(dt === 0.21)
+  const sequence = []
+  for (let t = 0; t < 68 && tour.active; t += dt) {
+    const { x, z } = p
+    advanceTour(dt)
+    assert.ok(Math.hypot(p.x - x, p.z - z) <= dt * 2.85 + 0.00001, 'guided walk must be continuous')
+    if (sequence.at(-1) !== placeName()) sequence.push(placeName())
+  }
+  assert.deepEqual(sequence.slice(-8), [
+    '城門前',
+    '門前の石段',
+    'くぐり戸',
+    '大門の間',
+    '中庭へのアーチ',
+    '石の回廊',
+    '地下への階段',
+    '地下通路',
+  ])
+  assert.ok(!tour.active && byDoor() && !doorState.open)
+  equal(p.yaw, Math.PI / 2)
+  equal(p.z, door.z)
+  equal(p.floor, jailY)
+}
+startTour(true)
+go('stairs')
+assert.ok(!tour.active)
 // Follow the complete path on foot. Test both sides of the swinging door.
 walkTo(...route[0])
 equal(p.floor, jailY)
@@ -114,7 +198,7 @@ walkTo(...route[1])
 walkTo(...route[0])
 walkTo(0, -13)
 equal(p.floor, 0)
-teleport({ ...places[0], x: -8, z: -9 })
+teleport({ ...places.find((d) => d.id === 'garden'), x: -8, z: -9 })
 move(0, -11)
 equal(p.floor, high)
 move(24, 0)
@@ -124,8 +208,8 @@ move(-8, 0)
 equal(p.z, 20)
 move(0, -11)
 equal(p.floor, 0)
-teleport(places.find((d) => d.id === 'gate'))
-move(0, -23)
+go('water')
+move(-p.x, -p.z)
 equal(p.floor, 0.53)
 move(0, -19)
 equal(p.floor, 0.36)
@@ -136,5 +220,5 @@ move(0, 4)
 assert.ok(p.z < 0.72, 'the pond edge must stop the player')
 console.log(
   places.length,
-  'destinations, all five cells, grilles, chamber route both ways, stairs, gate and terrace passed.',
+  'destinations, all five cells, grilles, chamber route both ways, stairs, guided walk, both directions through the corner gate and terrace passed.',
 )

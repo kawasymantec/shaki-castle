@@ -1,3 +1,4 @@
+import { worldPoint, localPoint } from './approach-plan.js'
 import { setSun } from './diffuse.js'
 import { mountains } from './mountains.js'
 import * as T from 'three'
@@ -11,7 +12,14 @@ const hemi = new T.HemisphereLight(),
 const opacity = { value: 1 }
 const smooth = (a, b, x) => T.MathUtils.smoothstep(x, a, b)
 let shadowHour = -1
-export function light(hour, renderer, interval) {
+export function light(hour, renderer, interval, outside = false) {
+  if (outside !== light.outside) {
+    light.outside = outside
+    const [x, z] = outside ? worldPoint(0, 48) : [0, 0]
+    sun.target.position.set(x, 0, z)
+    sun.target.updateMatrixWorld()
+    renderer.shadowMap.needsUpdate = true
+  }
   const h = hour - 12,
     a = (h * PI) / 13
   const elevation = cos(a) * 1.08
@@ -44,6 +52,7 @@ export function light(hour, renderer, interval) {
   mats.lit.emissiveIntensity = 1.66 * glow.value + 0.18
   mats.glass.emissiveIntensity = glow.value * 0.335
   setSun(sun, hemi)
+  sun.position.add(sun.target.position)
   opacity.value = 0.12 + glow.value * 0.17
   // At night the moon is fixed. Daylight still changes continuously between
   // shadow updates, and the last frame snaps shadows to the exact time.
@@ -158,8 +167,8 @@ export function halos() {
       }`,
   })
   const quad = new T.PlaneGeometry(1, 1)
-  for (let layer of [0, 1]) {
-    const group = lamps.filter(([, , z]) => Number(z < -21) === layer)
+  for (let layer of [0, 1, 3]) {
+    const group = lamps.filter(([x, , z]) => (localPoint(x, z)[1] > 30 ? 3 : Number(z < -21)) === layer)
     const values = group.flatMap(([x, y, z, power]) => [x, y, z, 1.37 + power * 0.4])
     const geo = new T.InstancedBufferGeometry()
     geo.setIndex(quad.index)

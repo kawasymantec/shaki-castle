@@ -1,3 +1,4 @@
+import { inGateFrame, basin } from './approach-plan.js'
 import {
   PI,
   TAU,
@@ -175,7 +176,7 @@ function rail() {
   }
 }
 function bay(index, count, level, wing) {
-  const through = level === 0 && wing % 2 === 0 && index === 0
+  const through = level === 0 && wing === 0 && index === 0
   const y = low + step * level
   const stairs = wing % 2 === 0 && index === -2
   at(index * 4, y, 0, 0, () => {
@@ -246,10 +247,13 @@ function gallery(count, wing) {
         let x = s * (w / 2 + 2)
         box('blocks', x, f - 0.18, -2.07, 4, 0.34, 4.16)
         floor('tile', x, f, -2.03, 4, 4.08, 1, 0.82)
-        box('rubble', x, f + step * 0.5, -3.96, 4.09, step, 0.392, 0.86)
-        box('rubble', s * (w / 2 + 3.96), f + step * 0.5, -2, 0.4, step, 4, 0.86)
+        // The first-floor passage opens across the diagonal of this corner.
+        if (!(wing === 2 && s === -1 && level === 0)) {
+          box('rubble', x, f + step * 0.5, -3.96, 4.09, step, 0.392, 0.86)
+          box('rubble', s * (w / 2 + 3.96), f + step * 0.5, -2, 0.4, step, 4, 0.86)
+        }
         box('brick', x, f + step - 0.32, -2, 4, 0.6, 4, 0.45)
-        lamp(x, f + 2.4, -3.39, 1, 3, true)
+        if (wing !== 2 || s !== -1 || level !== 0) lamp(x, f + 2.4, -3.39, 1, 3, true)
       }
     }
   }
@@ -303,9 +307,39 @@ function stair() {
 }
 
 function gatehouse() {
+  // A low brick opening leads into the junction of the two existing galleries.
+  floor('pave', 0, low - 0.006, 19.99, 5.68, 5.9, 0.91, 0.46)
+  box('wood', 0, 4.14, 19.62, 5.79, 0.35, 4.94, 0.68)
+  for (const s of side) {
+    at(s * 2.25, 0, 17.79, -s * 0.605, () => box('rubble', 0, 2.32, 0, 0.45, 4, 2.34, 1.11, 0.42))
+    box('rubble', s * 1.75, 2.32, 20.04, 0.47, 4, 4.05, 1.13, 0.58)
+    box('blocks', s * 1.74, 0.5, 20.05, 0.53, 0.29, 3.98, 0.98)
+  }
+  at(0, low, 18.88, 0, () => arch(1.527, 1.85, 1.37, 3.8, 0.66, 'brick', 0.96, 0.171))
+  at(1.16, 2.51, 20.62, -PI / 2, () => lamp(0, 0, 0, 0.91, 2.8, true))
+  // A shallow octagonal basin leaves both sides of the vestibule walkable.
+  at(basin.x, low, basin.z, 0, () => {
+    post('rock', 0, 0, 0, 1.12, 0.079, 1.1, 8, 1.32)
+    post('shade', 0, 0.082, 0, 1.01, 0.106, 1.015, 8, 0.84)
+    post('iron', 0, 0.191, 0, 1.007, 0.018, 1.007, 8, 4.18)
+    for (let n = 0; n < 8; n++)
+      at(0, 0, 0, ((n + 0.5) * PI) / 4, () => {
+        box('blocks', 0, 0.206, 0.966, 0.797, 0.34, 0.14, 1.44, 0.28)
+        box('rock', 0, 0.364, 0.966, 0.804, 0.066, 0.18, 1.66)
+      })
+    post('gold', 0, 0.2, 0, 0.027, 0.74, 0.021, 10, 1.1)
+    for (const [y, r] of [
+      [0.42, 0.27],
+      [0.72, 0.158],
+      [0.94, 0.078],
+    ]) {
+      post('gold', 0, y, 0, r * 0.42, 0.075, r, 12, 0.87)
+      post('gold', 0, y + 0.074, 0, r, 0.028, r, 12, 1.12)
+    }
+  })
   // The large timber gate faces a round, brick-domed vestibule.
   at(0, 0, 21.75, 0, () => {
-    floor('flag', 0, low, 4.1, 10, 8.4, 1, 0.5)
+    floor('pave', 0, low, 4.1, 10, 8.4, 1.12, 0.42)
     for (let [z, w] of [
       [0.26, 1.58],
       [7.85, 2.19],
@@ -318,12 +352,14 @@ function gatehouse() {
     for (const s of side) {
       box('rubble', s * 4.8, 2.94, 4.08, 0.42, 5.21, 8.18, 0.97, 0.52)
       at(s * 4.57, low, 4.05, (-s * PI) / 2, () => {
-        door(0, 0, 0, 1.83, 2.95)
-        for (let i of side) lamp(2.05 * i, 2.32, 0.46, 1.5, 5, true)
+        for (const i of side) {
+          at(1.82 * i, 0.3, 0, 0, () => door(0, 0, 0, 2.45, 2.57))
+          box('blocks', i * 1.82, 0.154, 0.61, 2.72, 0.32, 0.64, 1.27)
+          lamp(3.23 * i, 2.51, 0.41, 1.14, 4.33, true)
+        }
         box('wood', 0, 3.78, 0.23, 7.1, 0.21, 0.55)
         for (let j of side) at(j * 1.74, 3.78, 0.48, 0, rail)
       })
-      lamp(2.82 * s, 2.97, 8.68, 1.45, 3.2, true)
     }
     grid(
       'brick',
@@ -348,26 +384,9 @@ function gatehouse() {
     )
     // Pendentives and cornice seal the dome at the rectangular walls.
     for (let i of side) {
-      box('brick', 0, 6, i * 4.14 + 4, 10, 2.6, 0.48, 0.54)
+      box('brick', 0, 6.4, i * 3.997 + 3.857, 10, 1.8, 0.48, 0.54)
       box('brick', i * 4.8, 6, 4, 0.44, 2.6, 8.4, 0.54)
     }
-    at(0, low, 8.22, 0, () => {
-      for (let i of side) {
-        grid('door', 14, 6, (u, v) => {
-          let x = i * 2.21 * (i > 0 ? 1 - u : u),
-            h = 2.7 + 2.18 * sqrt(1 - (x / 2.21) ** 2)
-          return [x, h * v, -0.06, x, h * v, 0, 0, -1]
-        })
-        at(i * 1.09, 0, -0.095, 0, () => {
-          box('door', 0, 1.995, 0, 2.18, 4, 0.15)
-          for (let yy of [0.42, 1.47, 2.51, 3.69]) {
-            box('iron', 0, yy, -0.103, 2.17, 0.124, 0.065)
-            for (let j = -4; j <= 4; j++) box('gold', j * 0.225, yy, -0.146, 0.058, 0.065, 0.038)
-          }
-          box('gold', -i * 0.78, 1.54, -0.184, 0.16, 0.42, 0.09)
-        })
-      }
-    })
     post('iron', 0, 4.42, 4, 0.028, 4, 0.029)
     lamp(0, 4.09, 4, 2, 7)
   })
@@ -379,5 +398,5 @@ export function architecture() {
       if (i % 2 === 0) at(-8, 0, 0, 0, stair)
     }),
   )
-  gatehouse()
+  inGateFrame(at, gatehouse)
 }

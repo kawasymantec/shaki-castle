@@ -1,0 +1,79 @@
+import { overviewMarkup } from '../src/approach-art.js'
+import { basin, path, well, wicket, worldPoint } from '../src/approach-plan.js'
+import { door } from '../src/cellar-plan.js'
+
+// Keep the street, ground floor and cellar at one scale and bearing.
+export function routeSheet() {
+  const x0 = 330,
+    y0 = 692,
+    scale = 10.18
+  const serif = "'Yu Mincho','Hiragino Mincho ProN','Noto Serif CJK JP',serif"
+  function leader([u, v], x, y, title, anchor = 'start') {
+    const x1 = x0 + u * scale,
+      y1 = y0 + v * scale
+    const end = x + (anchor === 'start' ? -12 : 12)
+    const bend = end + (anchor === 'start' ? -30 : 30)
+    return `<path d="M${x1} ${y1}L${bend} ${y - 7}H${end}" stroke="#c8af80" stroke-width="1.6" fill="none"/>
+    <circle cx="${x1}" cy="${y1}" r="4.2" fill="#ffe0a4"/>
+    <text x="${x}" y="${y}" font-size="22" text-anchor="${anchor}">${title}</text>`
+  }
+  function caption(x, y, num, title, lines) {
+    return `<g transform="translate(${x} ${y})">
+      <text font-family="Georgia,serif" font-size="23" fill="#efc783" letter-spacing="2">${num}</text>
+      <text x="55" font-family="${serif}" font-size="30" fill="#ffe1a7">${title}</text>
+      ${lines.map((t, i) => `<text y="${45 + i * 33}" font-size="21">${t}</text>`).join('')}
+    </g>`
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" viewBox="0 0 1080 1500" width="1080" height="1500" role="img" aria-labelledby="title desc">
+  <title id="title">シャキ城　村から地下牢までの推定経路</title>
+  <desc id="desc">右下の坂を上って角の大門を通り、水盤の脇から一階の回廊へ。中庭を左に見ながら進み、奥で左に曲がって階段へ。階段下の通路の右手に牢屋の扉があります。</desc>
+  <defs>
+    <radialGradient id="bg" cx=".48" cy=".41" r=".68"><stop stop-color="#353329"/><stop offset="1" stop-color="#141610"/></radialGradient>
+    <pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse" x="36" y="20">
+      <path d="M0 42V0H42" fill="none" stroke="#d8c99c" stroke-opacity=".068"/>
+    </pattern>
+  </defs>
+  <rect width="1080" height="1500" fill="url(#bg)"/>
+  <rect x="22" y="22" width="1036" height="1456" fill="none" stroke="#b89f70" opacity=".54"/>
+  <rect x="52" y="145" width="976" height="1210" fill="url(#grid)"/>
+  <path d="M64 135H1016M64 1364H1016" stroke="#b79e6b" opacity=".55"/>
+  <g font-family="'Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans CJK JP',sans-serif" fill="#f6ecd6">
+    <text x="68" y="61" font-family="Georgia,serif" font-size="17" letter-spacing="5" fill="#e7c382">SHAKI CASTLE</text>
+    <text x="64" y="111" font-family="${serif}" font-size="42" letter-spacing="2">村からシャキ城の地下牢へ</text>
+    <path d="M772 96H838" fill="none" stroke="#ffcf82" stroke-width="4" stroke-dasharray="6 8" stroke-linecap="round"/>
+    <text x="858" y="104" font-size="22" fill="#f7db9b">推定経路</text>
+    <g transform="translate(${x0} ${y0}) scale(${scale})" stroke-width=".16" stroke-linejoin="round" stroke-linecap="round" fill="none">
+      ${overviewMarkup(false, true)}
+    </g>
+    <text x="330" y="700" text-anchor="middle" font-size="22" font-family="${serif}">中庭</text>
+    ${leader([door.x, door.z], 208, 243, '牢屋の扉', 'end')}
+    ${leader([0, -31.4], 208, 368, '地下通路', 'end')}
+    ${leader([0, -24.6], 465, 413, '地下への階段')}
+    ${caption(669, 206, '03', '地下牢', [
+      '階段を下りて通路を直進。',
+      '右手の扉の覗き穴から、左側に',
+      '牢の格子、右側に看守の机と',
+      '椅子が見えます。',
+    ])}
+    ${caption(609, 544, '02', '一階の回廊', [
+      '水盤の脇を抜け、アーチの先を右へ。',
+      '中庭を左に見て一階の回廊を進み、',
+      '奥の角で左に曲がります。',
+    ])}
+    ${leader([16, 8], 673, 764, '石のアーチが続く回廊')}
+    ${leader(worldPoint(basin.x, basin.z), 705, 893, '大門の間の水盤')}
+    ${leader(worldPoint(wicket.x, wicket.z), 392, 1009, 'くぐり戸', 'end')}
+    ${leader(worldPoint(well.x, well.z), 844, 1029, '石造りの井戸')}
+    ${caption(76, 1106, '01', '角の大門', [
+      '右下のオルコ村の坂道から出発。',
+      '井戸を右に見て石段を上り、大門の',
+      '左寄りにあるくぐり戸から入ります。',
+    ])}
+    ${leader(path[0], 645, 1307, 'オルコ村の坂道', 'end')}
+    <g font-size="20" fill="#e0d4b8">
+      <text x="66" y="1410">TBSのロケ地写真、撮影時の公開写真、視聴時の記憶をもとに作成した非公式の図です。</text>
+      <text x="66" y="1446">ロケ地をつなぐ距離、城内の曲がり方、地下階段の位置と牢の配置は推定です。</text>
+    </g>
+  </g>
+</svg>\n`
+}

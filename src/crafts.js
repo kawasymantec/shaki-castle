@@ -128,7 +128,7 @@ function textile() {
   surface('kilim', 1, { map, side: T.DoubleSide })
 }
 
-function hanging(w, d, tint) {
+export function hanging(w, d, tint) {
   grid(
     'kilim',
     34,
@@ -187,7 +187,7 @@ function hanging(w, d, tint) {
   }
 }
 
-function urn(x, y, z, h) {
+export function urn(x, y, z, h) {
   let curve = [
     [0, 0.196],
     [0.06, 0.22],
@@ -238,27 +238,8 @@ export function crafts() {
     [-8, -21.12],
     [7.96, 21.2],
     [-12, 21.1],
-    [3.59, 28.37],
-    [-3.75, 28.35],
   ]) {
     urn(x + 1.13, low, z, 1.05)
     urn(x + 0.67, low, z - 0.14, 0.69)
   }
-  grid('kilim', 6, 9, (u, v) => [(u - 0.5) * 2.86, 0.39, 27.58 - v * 4.29, u, v, 0, 1, 0])
-  for (let s of [-1, 1]) {
-    box('wood', 1.42 * s, 1.64, 22.06, 0.147, 2.56, 0.31)
-    box('wood', 1.29 * s, 1.62, 22.81, 0.114, 2.55, 1.69)
-    for (let h of [0.51, 1.17, 2.75]) box('wood', 1.29 * s, h, 22.84, 0.18, 0.117, 1.66, 1.37)
-    for (let z of [22.18, 23.58]) box('wood', 1.29 * s, 1.62, z, 0.18, 2.5, 0.106, 1.28)
-    for (let i = 0; i < 3; i++) {
-      let x = s * (0.12 + i * 0.334)
-      box('gold', x, 3.27, 22.02, 0.036, 0.684, 0.074)
-    }
-  }
-  box('wood', 0, 2.88, 22.02, 2.87, 0.165, 0.32)
-  grid('glass', 18, 5, (u, v) => {
-    let x = 2 * u - 1,
-      h = 1.083 * Math.sqrt(1 - x * x)
-    return [x * 1.49, 2.93 + h * v, 22.02, u * 2.9, v * h, 0, 0, 1]
-  })
 }

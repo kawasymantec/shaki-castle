@@ -1,3 +1,4 @@
+import { gateLeaves, approach } from './approach.js'
 import { pollen } from './air.js'
 import { crafts } from './crafts.js'
 import { compositor } from './post.js'
@@ -5,13 +6,25 @@ import { door, hingeZ } from './cellar-plan.js'
 import { doorPanel, dungeon, stairwell } from './cells.js'
 import { plants } from './plants.js'
 import * as T from 'three'
-import { scene, loadMaterials, finish, time, setDetail, inCellar, movingPanel, fast } from './build.js'
+import { inGateFrame, worldPoint, localPoint, wicket } from './approach-plan.js'
+import {
+  at,
+  scene,
+  loadMaterials,
+  finish,
+  time,
+  setDetail,
+  inCellar,
+  inApproach,
+  movingPanel,
+  fast,
+} from './build.js'
 import { createQuality } from './quality.js'
 import { architecture } from './court.js'
 import { ground } from './garden.js'
 import { sky, light, halos } from './light.js'
 import { initUI, advance, updateHud, state } from './ui.js'
-import { move, player as p, advanceDoor, doorState } from './navigation.js'
+import { move, player as p, advanceDoor, doorState, tour, advanceTour } from './navigation.js'
 import { listen } from './audio.js'
 
 const canvas = document.querySelector('canvas')
@@ -39,6 +52,11 @@ renderer.toneMappingExposure = 1.05
 const camera = new T.PerspectiveCamera(64, innerWidth / innerHeight, 0.05, 320)
 camera.layers.enable(1)
 const entrance = new T.Box3(new T.Vector3(-1.9, -0.25, -22.3), new T.Vector3(1.9, 4.65, -21.2))
+const [wx, wz] = worldPoint(wicket.x, wicket.z)
+const wicketView = new T.Box3(
+  new T.Vector3(wx - 0.83, 0.3, wz - 0.83),
+  new T.Vector3(wx + 0.83, 2.68, wz + 0.83),
+)
 const vp = new T.Matrix4(),
   frustum = new T.Frustum()
 const draw = compositor(renderer, scene, camera)
@@ -70,6 +88,8 @@ inCellar(stairwell, dungeon, doorPanel)
 ground(compact)
 plants()
 crafts()
+inGateFrame(at, gateLeaves)
+inApproach(() => inGateFrame(at, approach))
 finish()
 const hinge = new T.Group()
 hinge.position.set(door.x, 0, hingeZ)
@@ -109,14 +129,20 @@ function frame(now) {
       f -= axis(1)
       r += axis(0)
       if (axis(2) || axis(3)) {
+        tour.active = false
         p.yaw += axis(2) * 2.29 * dt
         p.pitch = T.MathUtils.clamp(p.pitch - axis(3) * 1.75 * dt, -1.45, 1.46)
         state.moved = true
       }
     }
   }
-  const moving = !!(f || r)
-  if (moving) {
+  if (f || r) tour.active = false
+  const guided = tour.active && !state.modal
+  const moving = guided || !!(f || r)
+  if (guided) {
+    advanceTour(dt)
+    state.moved = true
+  } else if (moving) {
     const speed = ((key('ShiftLeft', 'ShiftRight') ? 5.4 : 2.89) * dt) / Math.max(Math.hypot(f, r), 1)
     const a = Math.sin(p.yaw),
       b = Math.cos(p.yaw)
@@ -139,12 +165,13 @@ function frame(now) {
   const refresh = state.moved || state.lighting || (refine && !motion) || (animate && !motion)
   if (refresh) {
     const q = quality(motion, state.quality, now)
-    if (state.lighting || (!motion && refine)) {
-      light(state.hour, renderer, motion ? (compact || q.cheap ? 0.15 : 0.055) : 0)
+    const [lateral, depth] = localPoint(p.x, p.z)
+    if (state.lighting || (!motion && refine) || depth > 25 !== light.outside) {
+      light(state.hour, renderer, motion ? (compact || q.cheap ? 0.15 : 0.055) : 0, depth > 25)
     }
     if (!motion && coarseShadow) renderer.shadowMap.needsUpdate = true
     if (renderer.shadowMap.needsUpdate) coarseShadow = motion
-    const bob = moving ? Math.sin(walking * 7.6) * 0.022 : 0
+    const bob = moving && !guided ? Math.sin(walking * 7.6) * 0.022 : 0
     camera.position.set(p.x, eye + bob, p.z)
     camera.rotation.set(p.pitch, -p.yaw, 0, 'YXZ')
     updateHud()
@@ -152,14 +179,23 @@ function frame(now) {
     // floor cuts off sightlines from the south half of the courtyard to
     // the bottom arch. The covered rooms never cast shadows above ground.
     camera.layers.enable(0)
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    // Keep the view through the wicket even when looking back from the court.
+    const aligned = depth > 22 || (depth > 0 && Math.abs(lateral - wicket.x) < 1.6 + (30 - depth) * 0.31)
+    const seesStreet = depth > 29 || (aligned && frustum.intersectsBox(wicketView))
+    if (seesStreet || (renderer.shadowMap.needsUpdate && p.z > -21)) camera.layers.enable(3)
+    else camera.layers.disable(3)
     camera.layers.enable(2)
     if (p.z >= 0 && p.floor < 1) {
       camera.layers.disable(2)
     } else if (p.z > -21 || (p.z < -22.5 && !renderer.shadowMap.needsUpdate)) {
-      camera.updateMatrixWorld()
-      frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
       if (!frustum.intersectsBox(entrance)) camera.layers.disable(p.z > -21 ? 2 : 0)
     }
+    // From outside the gate, the vestibule hides the courtyard foliage.
+    if (camera.layers.isEnabled(0) && (depth < 29 || (renderer.shadowMap.needsUpdate && !light.outside)))
+      camera.layers.enable(4)
+    else camera.layers.disable(4)
     fast.value = motion
     setDetail(q.detail)
     resolution(q)
