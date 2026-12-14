@@ -80,7 +80,7 @@
           >
             <svg><use href="#soundOff" /></svg>
           </button>
-          <button id="help" class="circle" title="操作方法" aria-label="操作方法">
+          <button id="help" class="circle" title="操作方法と画質" aria-label="操作方法と画質">
             <svg><use href="#question" /></svg>
           </button>
           <button id="fullscreen" class="circle" title="全画面表示" aria-label="全画面表示">
@@ -159,6 +159,14 @@
         </button>
         <div class="eyebrow">WALKTHROUGH</div>
         <h2>散策のしかた</h2>
+        <div class="quality-row">
+          <span>画質</span>
+          <div id="quality" role="group" aria-label="画質">
+            <button data-quality="light" aria-pressed="false">軽量</button>
+            <button data-quality="auto" aria-pressed="true">自動</button>
+            <button data-quality="high" aria-pressed="false">高画質</button>
+          </div>
+        </div>
         <dl>
           <dt>歩く</dt>
           <dd>W A S D・矢印キー<br />スマホは左下のスティック</dd>

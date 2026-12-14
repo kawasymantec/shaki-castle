@@ -1,3 +1,4 @@
+import { setSun } from './diffuse.js'
 import { mountains } from './mountains.js'
 import * as T from 'three'
 import { scene, PI, TAU, clamp, sin, cos, pow, max, abs, glow, mats, time, texture, lamps } from './build.js'
@@ -7,9 +8,10 @@ export const direction = { value: new T.Vector3() }
 export const sunset = { value: 0 }
 const hemi = new T.HemisphereLight(),
   sun = new T.DirectionalLight()
-let spriteMat
+const opacity = { value: 1 }
 const smooth = (a, b, x) => T.MathUtils.smoothstep(x, a, b)
-export function light(hour, renderer) {
+let shadowHour = -1
+export function light(hour, renderer, interval) {
   const h = hour - 12,
     a = (h * PI) / 13
   const elevation = cos(a) * 1.08
@@ -41,11 +43,18 @@ export function light(hour, renderer) {
   glow.value = 0.035 + (1 - day) * 1.9 + warm * 0.65
   mats.lit.emissiveIntensity = 1.66 * glow.value + 0.18
   mats.glass.emissiveIntensity = glow.value * 0.335
-  spriteMat.opacity = 0.12 + glow.value * 0.17
-  renderer.shadowMap.needsUpdate = true
+  setSun(sun, hemi)
+  opacity.value = 0.12 + glow.value * 0.17
+  // At night the moon is fixed. Daylight still changes continuously between
+  // shadow updates, and the last frame snaps shadows to the exact time.
+  const target = elevation < 0 ? -2 : hour
+  if (target !== shadowHour && abs(target - shadowHour) >= interval) {
+    renderer.shadowMap.needsUpdate = true
+    shadowHour = target
+  }
 }
 
-export async function sky(renderer, slow) {
+export async function sky(renderer, compact) {
   const [photo, blue] = await Promise.all(
     ['kloppenheim_06', 'evening_road_01'].map((s) => texture(s + '.webp')),
   )
@@ -89,12 +98,15 @@ export async function sky(renderer, slow) {
   })
   const dome = new T.Mesh(new T.SphereGeometry(250, 42, 30), skyMat)
   dome.frustumCulled = false
-  dome.renderOrder = -5
+  // Let depth testing reject the parts of the sky hidden by the palace.
+  dome.renderOrder = 5
+  sun.layers.enable(1)
+  hemi.layers.enable(1)
   scene.add(dome, sun, hemi)
   mountains(sunset)
   scene.fog = new T.FogExp2(0xffffff, 0.005)
   sun.castShadow = true
-  sun.shadow.mapSize.setScalar(slow ? 1536 : 3072)
+  sun.shadow.mapSize.setScalar(compact ? 1536 : 2048)
   Object.assign(sun.shadow.camera, { left: -29, right: 29, top: 29, bottom: -29, near: 10, far: 120 })
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.bias = -0.0002
@@ -120,16 +132,44 @@ export function halos() {
   }
   c.fillStyle = g
   c.fillRect(0, 0, 128, 128)
-  spriteMat = new T.SpriteMaterial({
-    map: new T.CanvasTexture(dot),
+  // Batch the camera-facing glows. Additive blending makes their draw
+  // order irrelevant, so the courtyard needs only one draw call for them.
+  const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
+    uniforms: { sprite: { value: new T.CanvasTexture(dot) }, opacity },
+    vertexShader: `
+      attribute vec4 centerSize;
+      varying vec2 st;
+      void main() {
+        st=uv;
+        vec4 center=modelViewMatrix*vec4(centerSize.xyz,1.);
+        center.xy+=position.xy*centerSize.w;
+        gl_Position=projectionMatrix*center;
+      }`,
+    fragmentShader: `
+      uniform sampler2D sprite;
+      uniform float opacity;
+      varying vec2 st;
+      void main(){
+        vec4 c=texture2D(sprite,st);
+        gl_FragColor=vec4(c.rgb,c.a*opacity);
+      }`,
   })
-  for (let [x, y, z, intensity] of lamps) {
-    const obj = new T.Sprite(spriteMat)
-    obj.position.set(x, y, z)
-    obj.scale.setScalar(1.37 + intensity * 0.4)
-    scene.add(obj)
+  const quad = new T.PlaneGeometry(1, 1)
+  for (let layer of [0, 1]) {
+    const group = lamps.filter(([, , z]) => Number(z < -21) === layer)
+    const values = group.flatMap(([x, y, z, power]) => [x, y, z, 1.37 + power * 0.4])
+    const geo = new T.InstancedBufferGeometry()
+    geo.setIndex(quad.index)
+    geo.setAttribute('position', quad.attributes.position)
+    geo.setAttribute('uv', quad.attributes.uv)
+    geo.setAttribute('centerSize', new T.InstancedBufferAttribute(new Float32Array(values), 4))
+    geo.instanceCount = group.length
+    const batch = new T.Mesh(geo, material)
+    batch.layers.set(layer)
+    batch.frustumCulled = false
+    scene.add(batch)
   }
 }

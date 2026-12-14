@@ -19,21 +19,24 @@ import {
   surface,
   time,
   mats,
-  motion,
+  detail,
+  setDetail,
+  fast,
 } from './build.js'
 import { streetLight, lamp } from './court.js'
 const signs = [-1, 1]
 export const daylight = { value: 1 },
   solarHour = { value: 0 }
 
-function pond(slow) {
-  const res = slow ? 512 : 1024
+function pond(compact) {
+  const res = compact ? 384 : 512
   const water = new Reflector(new T.PlaneGeometry(13, 10), {
     textureWidth: res,
     textureHeight: res * 0.75,
     clipBias: 0.001,
     multisample: 0,
   })
+  water.camera.layers.enable(1)
   const m = water.material
   Object.assign(m.uniforms, { clock: time, daylight, noiseTexture: { value: mats.pave.normalMap } })
   m.vertexShader =
@@ -60,15 +63,49 @@ function pond(slow) {
   water.rotation.x = -PI / 2
   water.position.y = 0.097
   scene.add(water)
-  const reflect = water.onBeforeRender,
-    previous = new T.Matrix4()
-  let lastLight = -1
+  // The reflection is projected in world space. A small turn can reuse the
+  // last image while the two ripple textures continue to move independently.
+  const reflect = water.onBeforeRender
+  const previous = new T.Matrix4(),
+    projection = new T.Matrix4()
+  const lastEye = new T.Vector3(),
+    lastRotation = new T.Quaternion()
+  const vp = new T.Matrix4(),
+    frustum = new T.Frustum()
+  const bounds = new T.Box3(new T.Vector3(-6.5, 0, -5), new T.Vector3(6.5, 0.11, 5))
+  let lastLight = -1,
+    coarse = true
   water.onBeforeRender = function (r, s, c) {
-    if (motion && lastLight >= 0 && abs(lastLight - solarHour.value) < 0.28) return
-    if (previous.equals(c.matrixWorld) && lastLight === solarHour.value) return
+    if (c.position.y <= this.position.y || c.position.z < -22) return
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse))
+    if (!frustum.intersectsBox(bounds)) return
+    const moving = fast.value
+    if (lastLight >= 0 && projection.equals(c.projectionMatrix)) {
+      if (
+        moving &&
+        abs(lastLight - solarHour.value) < 0.35 &&
+        lastEye.distanceToSquared(c.position) < 2.25 &&
+        lastRotation.angleTo(c.quaternion) < 0.52
+      )
+        return
+      if (!coarse && previous.equals(c.matrixWorld) && lastLight === solarHour.value) return
+    }
     previous.copy(c.matrixWorld)
+    projection.copy(c.projectionMatrix)
+    lastEye.copy(c.position)
+    lastRotation.copy(c.quaternion)
     lastLight = solarHour.value
-    reflect.call(this, r, s, c)
+    coarse = moving
+    const level = detail
+    try {
+      // Ripples and the limited resolution hide small trim in the mirror.
+      setDetail(moving ? 2 : 1)
+      fast.value = true
+      reflect.call(this, r, s, c)
+    } finally {
+      setDetail(level)
+      fast.value = moving
+    }
   }
 }
 function fretwork() {
@@ -141,8 +178,8 @@ function terrace() {
   }
   for (let s of signs) at(s * 2.65, 0, -1.21, (-s * PI) / 2, bench)
 }
-export function ground(slow) {
-  pond(slow)
+export function ground(compact) {
+  pond(compact)
   fretwork()
   for (const s of signs) {
     floor('pave', 10.29 * s, 0, 0, 7.48, 36.1, 1.13, 0.177, 0.05)

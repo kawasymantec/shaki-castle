@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "シャキ城の3Dウォークスルー",
   "scripts": {
-    "test": "node tools/walk.mjs",
+    "test": "node tools/walk.mjs && node tools/quality.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

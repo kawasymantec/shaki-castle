@@ -40,6 +40,12 @@ try {
   assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'true')
   await click('#sound')
   await click('#help')
+  for (const level of ['light', 'high', 'auto']) {
+    const button = '[data-quality="' + level + '"]'
+    await click(button)
+    assert.equal(await page.locator(button).getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('#quality [aria-pressed=true]').count(), 1)
+  }
   await click('.back')
   await click('#mapBtn')
   await click('#places [data-to="stairs"]')

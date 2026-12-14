@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#161512" />
+    <title>中庭の描画比較 ｜ シャキ城</title>
+    <link rel="icon" href="../crest.svg" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --gold: #f2ce93;
+        --line: #dfbd852e;
+        --muted: #c8c0b1;
+      }
+      body {
+        margin: 0;
+        background: #161512;
+        color: #fffaf1;
+        font:
+          15px/1.7 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1024px;
+        padding: 26px 32px 42px;
+        margin: auto;
+      }
+      header,
+      .row,
+      nav,
+      .labels {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .crest {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font:
+          13px Georgia,
+          serif;
+        letter-spacing: 0.18em;
+        color: var(--gold);
+      }
+      a {
+        color: var(--gold);
+        text-underline-offset: 4px;
+        font-size: 14px;
+      }
+      header {
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      h1 {
+        margin: 18px 0 2px;
+        font:
+          600 28px/1.5 'Yu Mincho',
+          'Hiragino Mincho ProN',
+          serif;
+        letter-spacing: 0.1em;
+      }
+      p {
+        margin: 5px 0 14px;
+        color: var(--muted);
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 14px;
+      }
+      button:hover {
+        border-color: var(--gold);
+      }
+      button[aria-pressed='true'] {
+        background: var(--gold);
+        color: #221c10;
+      }
+      nav {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        margin: 18px 0 12px;
+      }
+      .labels {
+        color: #fff0d9;
+        margin: 8px 0;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      #image {
+        position: relative;
+        aspect-ratio: 1.6;
+        overflow: hidden;
+        border-radius: 10px;
+        background: #28251d;
+        --split: 50%;
+      }
+      #image img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        position: absolute;
+        inset: 0;
+      }
+      #left {
+        clip-path: inset(0 calc(100% - var(--split)) 0 0);
+      }
+      #handle {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: white;
+        left: var(--split);
+        transform: translateX(-50%);
+        box-shadow: 0 0 6px #0009;
+      }
+      #handle::before {
+        content: '‹  ›';
+        display: grid;
+        place-content: center;
+        background: #201b15c9;
+        border: 1px solid #fff9;
+        border-radius: 50%;
+        width: 36px;
+        height: 36px;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 19px;
+      }
+      input {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        opacity: 0;
+        cursor: ew-resize;
+        touch-action: pan-y;
+      }
+      #image:focus-within {
+        outline: 2px solid var(--gold);
+        outline-offset: 3px;
+      }
+      .row {
+        margin: 16px 0 10px;
+        color: var(--muted);
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      strong {
+        color: var(--gold);
+        font-size: 17px;
+      }
+      #note {
+        color: #fffaf1;
+      }
+      details {
+        border-top: 1px solid var(--line);
+        padding: 14px 0 0;
+        font-size: 13px;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--gold);
+      }
+      @media (max-width: 630px) {
+        main {
+          padding: 18px 14px 26px;
+        }
+        body {
+          font-size: 14px;
+        }
+        .crest {
+          font-size: 11px;
+          gap: 6px;
+        }
+        h1 {
+          font-size: 23px;
+        }
+        .labels {
+          font-size: 12px;
+        }
+        nav {
+          gap: 5px;
+        }
+        button {
+          padding: 9px 2px;
+          font-size: 13px;
+        }
+        .row {
+          font-size: 12px;
+          flex-wrap: wrap;
+          gap: 4px 15px;
+        }
+        strong {
+          font-size: 15px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="crest"><img src="../crest.svg" width="28" height="28" alt="" />SHAKI CASTLE</span
+        ><a href="../">散策を始める →</a>
+      </header>
+      <h1>中庭の描画比較</h1>
+      <p>夕方の同じ景色を使い、効果を一つずつ変えました。画像の境目を左右に動かして比べられます。</p>
+      <nav aria-label="効果を選択">
+        <button aria-pressed="true">水面の反射</button><button aria-pressed="false">光のにじみ</button>
+        <button aria-pressed="false">夕日の光芒</button><button aria-pressed="false">接地の陰影</button>
+      </nav>
+      <div class="labels"><span id="a">左　1024 × 768</span><span id="b">右　512 × 384</span></div>
+      <div id="image">
+        <img id="right" alt="設定を変えた中庭" src="half.webp" width="960" height="600" />
+        <img id="left" alt="比較の基準となる中庭" src="normal.webp" width="960" height="600" />
+        <div id="handle"></div>
+        <input id="split" aria-label="左の画像を表示する割合" type="range" min="0" max="100" value="50" />
+      </div>
+      <div aria-live="polite">
+        <div class="row">
+          <span>描画時間の中央値　<strong id="ms"></strong></span
+          ><span>平均色差　<strong id="diff"></strong></span>
+        </div>
+        <p id="note"></p>
+      </div>
+      <details>
+        <summary>測定条件と数値の読み方</summary>
+        <p>
+          旧版をもとに、Chromium のソフトウェア描画（SwiftShader）で中庭を16時50分に固定しました。画面は960 ×
+          600、影の解像度は1536 ×
+          1536、マルチサンプルはオフです。効果ごとに一度描画してから5回測り、毎回描画の完了を待ちました。時間は画面全体を描くのにかかった値です。
+        </p>
+        <p>
+          反射の比較では毎回水面に映る景色を描き直し、ほかの比較では同じ反射画像を再利用しています。数十ミリ秒の差には測定のばらつきが含まれます。端末のGPU性能や実際のフレームレートを示す数値ではありません。
+        </p>
+        <p>
+          平均色差は左右の画像の赤・緑・青ごとの値の差を絶対値にして、全画素で平均しました。局所的な変化は小さな数値になりやすいため、実際の見え方もご確認ください。比較用の画像はこのページでのみ読み込まれます。
+        </p>
+      </details>
+    </main>
+    <script>
+      const tests = [
+        [
+          'half',
+          '1024 × 768',
+          '512 × 384',
+          '1,332 → 942 ms',
+          '0.19',
+          '水面に映る回廊に注目してください。波紋があると細部の差は小さく、通常の反射画像は縦横を半分にしました。スマートフォンなどではさらに小さくしています。',
+        ],
+        [
+          'bloomOff',
+          'にじみあり',
+          'なし',
+          '833 → 814 ms',
+          '0.28',
+          '街灯の縁と石畳の照り返しにわずかな差が出ます。移動中は省き、静止時の自動・高画質では周囲の色を拾う回数を11回から4回に減らしました。',
+        ],
+        [
+          'shaftOff',
+          '光芒あり',
+          'なし',
+          '833 → 818 ms',
+          '12.44',
+          '左奥の木の周りやアーチの色が大きく変わります。夕方の光は移動中も残し、太陽に近い部分を重点的に計算しています。',
+        ],
+        [
+          'aoOff',
+          '陰影あり',
+          'なし',
+          '833 → 770 ms',
+          '3.27',
+          '石段の下やアーチの内側に生まれる陰影です。移動中は省き、静止時の自動・高画質で戻すことで、石の立体感を保ちます。',
+        ],
+      ]
+      const el = (id) => document.getElementById(id)
+      const buttons = [...document.querySelectorAll('nav button')]
+      function choose(i) {
+        const [file, a, b, ms, diff, note] = tests[i]
+        buttons.forEach((button, j) => button.setAttribute('aria-pressed', i === j))
+        el('right').src = file + '.webp'
+        el('a').textContent = '左　' + a
+        el('b').textContent = '右　' + b
+        el('ms').textContent = ms
+        el('diff').textContent = diff + ' / 255'
+        el('note').textContent = note
+      }
+      buttons.forEach((button, i) => (button.onclick = () => choose(i)))
+      el('split').oninput = (e) => el('image').style.setProperty('--split', e.target.value + '%')
+      choose(0)
+    </script>
+  </body>
+</html>

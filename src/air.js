@@ -37,5 +37,6 @@ export function pollen() {
       }`,
     }),
   )
+  particles.layers.enable(1)
   scene.add(particles)
 }

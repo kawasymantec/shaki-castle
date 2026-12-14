@@ -9,7 +9,7 @@ export function mountains(sunset) {
     return data[i & 8191] + (data[(i + 1) & 8191] - data[i & 8191]) * f
   }
   for (let layer = 0; layer < 2; layer++) {
-    const n = 3400
+    const n = 1400
     const geo = new T.PlaneGeometry(1, 1, n, 1)
     const p = geo.attributes.position
     const colors = []
@@ -34,6 +34,7 @@ export function mountains(sunset) {
       uniforms: { daylight, sunset, layer: { value: layer } },
       side: T.DoubleSide,
       transparent: true,
+      forceSinglePass: true,
       depthWrite: false,
       vertexShader: `
         attribute float tone;

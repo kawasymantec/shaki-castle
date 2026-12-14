@@ -157,8 +157,8 @@ nav {
   background: linear-gradient(120deg, rgba(29, 28, 26, 0.72), rgba(12, 13, 14, 0.66));
   border: 1px solid #fff4;
   box-shadow: 0 4px 24px #0002;
-  backdrop-filter: blur(17px);
-  -webkit-backdrop-filter: blur(17px);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
 }
 .circle {
   border-radius: 50%;
@@ -387,6 +387,32 @@ h2 {
   margin: 7px 0 22px;
   font: 600 24px var(--serif);
   letter-spacing: 0.09em;
+}
+.quality-row {
+  display: grid;
+  grid-template-columns: 1fr 2.2fr;
+  align-items: center;
+  color: var(--gold);
+  margin-bottom: 16px;
+}
+#quality {
+  display: flex;
+  gap: 3px;
+  border-radius: 10px;
+  padding: 4px;
+  background: #0a090755;
+}
+#quality button {
+  flex: 1;
+  border-radius: 7px;
+  font-size: 13px;
+  height: 36px;
+  color: var(--white);
+  white-space: nowrap;
+}
+#quality button[aria-pressed='true'] {
+  background: #f9ddb32e;
+  color: var(--gold);
 }
 dl {
   margin: 0;

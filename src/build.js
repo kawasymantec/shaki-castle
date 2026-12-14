@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { diffuse } from './diffuse.js'
 
 export const PI = Math.PI,
   TAU = 2 * PI,
@@ -23,7 +24,7 @@ export async function texture(file, srgb = true) {
   let tex = await loader.loadAsync(asset(file))
   if (srgb) tex.colorSpace = T.SRGBColorSpace
   tex.wrapS = tex.wrapT = T.RepeatWrapping
-  tex.anisotropy = 4
+  tex.anisotropy = 1
   return tex
 }
 
@@ -32,6 +33,34 @@ export function surface(name, size, params, packed = false, wet = false) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, ...params })
   m.onBeforeCompile = (s) => {
     s.uniforms.uGlow = glow
+    s.uniforms.uFast = wet ? { value: false } : fast
+    // In the real-time path avoid the 16 depth samples of a full soft shadow.
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <shadowmap_pars_fragment>',
+        `#include <shadowmap_pars_fragment>
+      #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+        uniform bool uFast;
+        float sunShadow(sampler2D tex, vec2 size, float intensity, float bias, float radius, vec4 pos) {
+          if(!uFast) return getShadow(tex,size,intensity,bias,radius,pos);
+          vec3 p=pos.xyz/pos.w;
+          if(any(lessThan(p.xy,vec2(0.)))||any(greaterThan(p,vec3(1.)))) return 1.;
+          vec2 uv = p.xy*size-.5, f = fract(uv);
+          vec2 a = (floor(uv)+.5)/size, b = a+1./size;
+          float z = p.z+bias;
+          return mix(
+            mix(texture2DCompare(tex,a,z),texture2DCompare(tex,vec2(b.x,a.y),z),f.x),
+            mix(texture2DCompare(tex,vec2(a.x,b.y),z),texture2DCompare(tex,b,z),f.x),f.y);
+        }
+      #endif`,
+      )
+      .replace(
+        '#include <lights_fragment_begin>',
+        T.ShaderChunk.lights_fragment_begin.replace(
+          'getShadow( directionalShadowMap',
+          'sunShadow( directionalShadowMap',
+        ),
+      )
     s.vertexShader =
       'attribute float lamp; varying float vLamp;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = lamp;')
@@ -89,7 +118,7 @@ export function surface(name, size, params, packed = false, wet = false) {
   sizes[name] = size
   return m
 }
-export async function loadMaterials() {
+export async function loadMaterials(compact) {
   const configs = {
     rubble: [2.6, 0xfff8f1, 1.05, 1],
     wall: [3.1, 0xded4cb, 0.9, 1],
@@ -107,6 +136,8 @@ export async function loadMaterials() {
   await Promise.all(
     Object.entries(configs).map(async ([name, [size, color, amount, roughness]]) => {
       const [map, normalMap] = await Promise.all([texture(name + '.webp'), texture(name + '-n.jpg', false)])
+      // Anisotropic filtering primarily helps the surfaces seen at grazing angles.
+      if (!compact && ['pave', 'flag', 'tile', 'rubble', 'brick'].includes(name)) map.anisotropy = 2
       surface(
         name,
         size,
@@ -147,23 +178,37 @@ export function world(x, y, z) {
   return [a + d * x + e * z, b + y, c + d * z - e * x]
 }
 
+// Keep the inside and outside in different batches so a view down the
+// stairs can discard the entire courtyard. The two share all materials.
 const batches = new Map(),
   lods = []
-export let motion = false
-export function setMotion(value) {
-  if (motion === value) return
-  motion = value
-  for (const [mesh, full, lite] of lods) {
-    mesh.visible = !motion || lite.index.count > 0
-    mesh.geometry = motion ? lite : full
+let zone = 'outside'
+export function inCellar(build) {
+  zone = 'cellar'
+  try {
+    build()
+  } finally {
+    zone = 'outside'
+  }
+}
+export const fast = { value: false }
+export let detail = 0
+export function setDetail(level) {
+  if (detail === level) return
+  detail = level
+  for (const { mesh, full, balanced, lite, material, quick } of lods) {
+    mesh.material = level === 2 ? quick : material
+    mesh.geometry = level === 0 ? full : level === 1 ? balanced : lite
+    mesh.visible = mesh.geometry.index.count > 0
   }
 }
 const baseColor = new T.Color()
 export function grid(name, nu, nv, point, tint = 1) {
-  let b = batches.get(name)
+  const key = zone + name
+  let b = batches.get(key)
   if (!b) {
-    b = { p: [], n: [], uv: [], color: [], i: [], light: [] }
-    batches.set(name, b)
+    b = { name, zone, p: [], n: [], uv: [], color: [], i: [], light: [] }
+    batches.set(key, b)
   }
   const [x, y, z, ca, sa] = frame,
     { p, n, uv, color, i } = b,
@@ -184,8 +229,7 @@ export function grid(name, nu, nv, point, tint = 1) {
         i.push(k, k + 1, k + nu + 1, k + nu + 1, k + 1, k + nu + 2)
       }
     }
-  // Share the same attribute buffers between the two detail levels. During
-  // software rendering the coarse index buffer omits small trim and grass.
+  // All detail levels share the same attributes. Only the index lists change.
   if (name === 'blade' || name === 'gold') return
   const a = start * 3,
     end = p.length - 3,
@@ -199,7 +243,8 @@ export function grid(name, nu, nv, point, tint = 1) {
     (nu > 3 && extent + span < 0.22)
   )
     return
-  const stride = name === 'pave' ? 6 : nu >= 6 ? (nu > 15 ? 3 : 2) : 1
+  // Use matching subdivisions on both sides of the arched openings.
+  const stride = name === 'pave' ? 6 : nu >= 6 ? (nu > 15 && nu % 3 === 0 ? 3 : 2) : 1
   const sy = name === 'pave' ? 6 : nv >= 3 ? 2 : 1
   for (let v = 0; v < nv; v += sy)
     for (let u = 0; u < nu; u += stride) {
@@ -324,7 +369,22 @@ export function post(m, x, y, z, r, h, r2 = r, n = 10, tint = 1, caps = true) {
 }
 export function finish() {
   // Split the meshes by material to keep the number of draw calls independent of bay count.
-  for (const [name, b] of batches) {
+  // Only lanterns within four metres can contribute to a vertex. Precompute
+  // the candidates for each four-metre cell instead of visiting every lamp.
+  const bucket = (x, z) => Math.floor(x / 4) + 64 * Math.floor(z / 4)
+  const nearby = new Map(),
+    empty = []
+  for (const lamp of lamps) {
+    const center = bucket(lamp[0], lamp[2])
+    for (let k = -1; k <= 1; k++)
+      for (let j = -1; j <= 1; j++) {
+        const id = center + k + 64 * j
+        if (!nearby.has(id)) nearby.set(id, [])
+        nearby.get(id).push(lamp)
+      }
+  }
+  for (const [key, b] of batches) {
+    const name = b.name
     const geo = new T.BufferGeometry()
     for (const [key, values, n] of [
       ['position', b.p, 3],
@@ -349,7 +409,7 @@ export function finish() {
       if (name === 'iron' && dungeon) shade = 1.91
       if (name !== 'lit') for (let k = 0; k < 3; k++) b.color[t + k] *= shade
       let energy = 0
-      for (const a of lamps) {
+      for (const a of nearby.get(bucket(x, z)) ?? empty) {
         const dx = a[0] - x,
           dz = a[2] - z
         if (abs(dx) > 4 || abs(dz) > 4) continue
@@ -368,11 +428,21 @@ export function finish() {
     const lite = new T.BufferGeometry()
     for (const [att, data] of Object.entries(geo.attributes)) lite.setAttribute(att, data)
     lite.setIndex(b.light)
-    lods.push([mesh, geo, lite])
+    // Keep flower beds, tree silhouettes, lamp fittings and iron bars in the
+    // intermediate level. These details read clearly even at a distance.
+    const balanced = ['leaf', 'blade', 'iron', 'gold', 'lit', 'kilim', 'glass'].includes(name) ? geo : lite
+    const material = mesh.material
+    const quick = ['pave', 'flag', 'lit', 'glass'].includes(name)
+      ? material
+      : diffuse(material, scene.fog, glow)
+    lods.push({ mesh, full: geo, balanced, lite, material, quick })
+    if (b.zone === 'cellar') mesh.layers.set(1)
     mesh.name = name
-    mesh.castShadow = !['glass', 'lit', 'shade', 'grass', 'tile', 'flag', 'pave'].includes(name)
+    mesh.castShadow = !['glass', 'lit', 'shade', 'grass', 'tile', 'flag', 'pave', 'blade', 'gold'].includes(
+      name,
+    )
     mesh.receiveShadow = true
     scene.add(mesh)
-    batches.delete(name)
+    batches.delete(key)
   }
 }

@@ -14,6 +14,7 @@ function label(el, str) {
 export const state = {
   hour: 1010 / 60,
   playing: false,
+  quality: 'auto',
   moved: true,
   lighting: true,
   instant: true,
@@ -24,10 +25,13 @@ export const state = {
     return guide.open || map.open
   },
 }
+let lastMinute = -1
 function setHour(t) {
   state.hour = t
   state.lighting = true
   const minutes = Math.round(t * 60)
+  if (minutes === lastMinute) return
+  lastMinute = minutes
   slider.value = minutes
   const clock = [Math.floor(minutes / 60) % 24, minutes % 60].map((n) => ('0' + n).slice(-2)).join(':')
   $('time').textContent = clock
@@ -45,9 +49,12 @@ function play(v) {
 export function advance(dt) {
   if (state.playing && !state.modal) setHour((state.hour + dt * 0.22) % 24)
 }
+let lastYaw
 export function updateHud() {
   const title = placeName()
   if ($('#area').textContent !== title) $('#area').textContent = title
+  if (lastYaw === player.yaw) return
+  lastYaw = player.yaw
   $('#dial').setAttribute('transform', 'rotate(' + (-player.yaw * 180) / PI + ' 54 54)')
   for (let t of all('#dial text'))
     t.setAttribute(
@@ -185,6 +192,25 @@ const clean = () => {
   $('#hud').inert = document.body.classList.contains('clean')
 }
 export function initUI() {
+  const options = all('#quality button')
+  const selectQuality = (value) => {
+    if (!options.some((b) => b.dataset.quality === value)) return
+    state.quality = value
+    for (const btn of options) btn.setAttribute('aria-pressed', btn.dataset.quality === value)
+    state.moved = state.instant = true
+  }
+  const key = 'shaki-quality'
+  // Local storage can be unavailable in private browsers or file previews.
+  try {
+    selectQuality(localStorage.getItem(key))
+  } catch {}
+  for (const btn of options)
+    btn.onclick = () => {
+      selectQuality(btn.dataset.quality)
+      try {
+        localStorage.setItem(key, state.quality)
+      } catch {}
+    }
   setHour(state.hour)
   $('#mapBtn').onclick = openMap
   $('#help').onclick = () => {

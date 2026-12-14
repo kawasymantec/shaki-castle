@@ -4,7 +4,8 @@ import { compositor } from './post.js'
 import { dungeon } from './cells.js'
 import { plants } from './plants.js'
 import * as T from 'three'
-import { scene, loadMaterials, finish, time, setMotion } from './build.js'
+import { scene, loadMaterials, finish, time, setDetail, inCellar, fast } from './build.js'
+import { createQuality } from './quality.js'
 import { architecture } from './court.js'
 import { ground } from './garden.js'
 import { sky, light, halos } from './light.js'
@@ -29,14 +30,20 @@ canvas.addEventListener('webglcontextcreationerror', () =>
 const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
 const gl = renderer.getContext()
 const dbg = gl.getExtension('WEBGL_debug_renderer_info')
-const slow = dbg && /SwiftShader|llvmpipe/i.test(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))
+const slow = /SwiftShader|llvmpipe|software rasterizer/i.test(
+  dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL),
+)
 renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.05
 const camera = new T.PerspectiveCamera(64, innerWidth / innerHeight, 0.05, 320)
-renderer.setSize(innerWidth, innerHeight, false)
-renderer.info.autoReset = false
-const draw = compositor(renderer, scene, camera, slow)
+camera.layers.enable(1)
+const entrance = new T.Box3(new T.Vector3(-1.9, -0.25, -22.3), new T.Vector3(1.9, 4.65, -21.2))
+const vp = new T.Matrix4(),
+  frustum = new T.Frustum()
+const draw = compositor(renderer, scene, camera)
 const small = matchMedia('(pointer:coarse)').matches
+const compact = slow || small
+const quality = createQuality(slow, small)
 function resize() {
   camera.aspect = innerWidth / innerHeight
   camera.fov = T.MathUtils.clamp(63 + Math.max(1.38 - camera.aspect, 0) * 15, 63, 81)
@@ -45,35 +52,21 @@ function resize() {
 }
 resize()
 addEventListener('resize', resize)
-function resolution(motion) {
-  const maxPixels = motion
-    ? slow
-      ? 194000
-      : small
-        ? 760000
-        : 1620000
-    : small
-      ? 1740000
-      : slow
-        ? 1690000
-        : 3560000
-  const ratio = Math.min(
-    devicePixelRatio * (slow ? 1 : motion ? 1 : 1.21),
-    Math.sqrt(maxPixels / (innerWidth * innerHeight)),
-  )
-  const w = Math.floor(innerWidth * ratio),
-    h = Math.floor(innerHeight * ratio)
+function resolution({ pixels, maxRatio }) {
+  const ratio = Math.min(devicePixelRatio, maxRatio, Math.sqrt(pixels / (innerWidth * innerHeight)))
+  const w = Math.max(1, Math.floor(innerWidth * ratio)),
+    h = Math.max(1, Math.floor(innerHeight * ratio))
   if (w !== renderer.domElement.width || h !== renderer.domElement.height) renderer.setSize(w, h, false)
 }
 try {
-  await Promise.all([loadMaterials(), sky(renderer, slow)])
+  await Promise.all([loadMaterials(compact), sky(renderer, compact)])
 } catch (err) {
   showError('素材を読み込めませんでした。再読み込みしてください。')
   throw err
 }
 architecture()
-dungeon()
-ground(slow)
+inCellar(dungeon)
+ground(compact)
 plants()
 crafts()
 finish()
@@ -87,7 +80,8 @@ window.addEventListener('gamepaddisconnected', () => (padActive = false))
 let last = performance.now(),
   walking = 0,
   still = 0,
-  refine = false
+  refine = false,
+  coarseShadow = false
 let eye = p.floor + 1.64
 const key = (a, b) => (state.keys.has(a) || state.keys.has(b) ? 1 : 0)
 function frame(now) {
@@ -95,7 +89,7 @@ function frame(now) {
     requestAnimationFrame(frame)
     return
   }
-  const dt = Math.min((now - last) * 0.001, slow ? 0.21 : 0.085)
+  const dt = T.MathUtils.clamp((now - last) * 0.001, 0, slow ? 0.21 : 0.1)
   last = now
   advance(dt)
   let f = key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown') + state.touchY
@@ -131,20 +125,33 @@ function frame(now) {
   }
   time.value = now * 0.001
   listen(time.value)
-  const motion = refine && now - still < 245
-  const refresh =
-    state.moved || state.lighting || (refine && !motion) || (!slow && !state.modal && now - frame.drawn > 30)
+  const motion = refine && now - still < (compact ? 460 : 320)
+  // In auto and light modes a still frame can stay on screen indefinitely.
+  const animate = state.quality === 'high' && !slow && !state.modal && now - frame.drawn > 45
+  const refresh = state.moved || state.lighting || (refine && !motion) || (animate && !motion)
   if (refresh) {
-    if (state.lighting) light(state.hour, renderer)
-    if (!motion && refine && slow) renderer.shadowMap.needsUpdate = true
+    const q = quality(motion, state.quality, now)
+    if (state.lighting || (!motion && refine)) {
+      light(state.hour, renderer, motion ? (compact || q.cheap ? 0.15 : 0.055) : 0)
+    }
+    if (!motion && coarseShadow) renderer.shadowMap.needsUpdate = true
+    if (renderer.shadowMap.needsUpdate) coarseShadow = motion
     const bob = moving ? Math.sin(walking * 7.6) * 0.022 : 0
     camera.position.set(p.x, eye + bob, p.z)
     camera.rotation.set(p.pitch, -p.yaw, 0, 'YXZ')
     updateHud()
-    setMotion(slow && motion)
-    resolution(motion)
-    renderer.info.reset()
-    draw(slow && motion)
+    // The only possible view from the dungeon into the courtyard is through
+    // the landing. Keep both layers available for shadow-map updates.
+    camera.layers.enable(0)
+    if (p.z < -22.5 && !renderer.shadowMap.needsUpdate) {
+      camera.updateMatrixWorld()
+      frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+      if (!frustum.intersectsBox(entrance)) camera.layers.disable(0)
+    }
+    fast.value = motion
+    setDetail(q.detail)
+    resolution(q)
+    draw(motion, q)
     state.lighting = state.moved = state.instant = false
     frame.drawn = now
     if (!motion) refine = false
