@@ -395,6 +395,20 @@ h2 {
   color: var(--gold);
   margin-bottom: 16px;
 }
+.water-setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--white);
+  min-height: 32px;
+}
+.water-setting input {
+  accent-color: var(--gold);
+  width: 18px;
+  height: 18px;
+}
 #quality {
   display: flex;
   gap: 3px;

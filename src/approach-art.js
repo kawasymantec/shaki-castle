@@ -1,3 +1,4 @@
+import { halfWidth, halfLength, galleryX, pool, lawn, flight, palms, trees, wings } from './court-plan.js'
 import { planMarkup } from './cellar-art.js'
 import {
   path,
@@ -17,8 +18,8 @@ import {
 // Draw the approach aligned with the street. Rotate it into its real position
 // on the court plan. Both drawings and the walk share the same waypoints.
 export const entranceView = { w: 36, h: 48, cx: 0, cz: 49 }
-export const courtView = { w: 51, h: 62, cx: -5, cz: 6 }
-export const overviewView = { w: 94, h: 124, cx: -17.5, cz: 6 }
+export const courtView = { w: 45, h: 62, cx: -5.25, cz: 6 }
+export const overviewView = { w: 94, h: 124, cx: -15, cz: 6 }
 const gateDegrees = (corner.angle * 180) / Math.PI
 const gateTransform = `translate(${corner.x} ${corner.z}) rotate(${-gateDegrees}) translate(0 ${-corner.join})`
 
@@ -86,29 +87,40 @@ function rect(x, z, w, h, fill = 'none', stroke = '#d8c296') {
   return `<rect x="${+x.toFixed(3)}" y="${+z.toFixed(3)}" width="${+w.toFixed(3)}" height="${+h.toFixed(3)}" fill="${fill}" stroke="${stroke}"/>`
 }
 export function galleryMarkup(level, overview = false) {
-  let g = ''
-  const steps = (x, z) =>
-    Array.from({ length: 13 }, (_, i) => rect(x, z + i * 0.57, 2.3, 0.57, '#756448')).join('')
-  g += rect(-18, -22, 36, 44, '#615843') + rect(-14, -18, 28, 36, level === 1 ? '#34362e' : '#23231e')
-  for (let s of [-1, 1]) {
-    for (let i = -18; i <= 18; i += 4) {
-      g += rect(s * 14 - 0.4, i - 0.4, 0.8, 0.8, '#ecd6a7')
-      if (i >= -14 && i <= 14) g += rect(i - 0.4, s * 18 - 0.4, 0.8, 0.8, '#ecd6a7')
+  const hw = halfWidth,
+    hl = halfLength
+  let g = rect(-hw - 4, -hl - 4, 2 * hw + 8, 2 * hl + 8, '#615843')
+  g += rect(-hw, -hl, 2 * hw, 2 * hl, level === 1 ? '#34362e' : '#23231e')
+  for (const s of [-1, 1]) {
+    for (let i = 0; i <= wings[1][3]; i++)
+      g += rect(s * hw - 0.4, i * wings[1][4] - hl - 0.4, 0.8, 0.8, '#ecd6a7')
+    for (let i = 1; i < wings[0][3]; i++)
+      g += rect(i * wings[0][4] - hw - 0.4, s * hl - 0.4, 0.8, 0.8, '#ecd6a7')
+    if (level === 1) {
+      const { inner, outer, north, south, bevel } = lawn
+      g += `<path transform="scale(${s} 1)" d="M${inner} ${south}V${north + bevel}l${bevel} ${-bevel}H${outer - bevel}l${bevel} ${bevel}V${south}Z" fill="#57714b" stroke="#97a577"/>`
     }
-    if (level === 1)
-      for (let j of [-1, 1]) g += rect(j * 4.2 - 2.95, s * 10.8 - 4.68, 5.9, 9.36, '#4e6040', '#819367')
-    g += steps(s * 8 - 1.15, s * 14 - 3.5)
   }
+  const dy = (flight.foot - flight.top) / 12
+  for (let i = 0; i < 12; i++)
+    g += rect(flight.x - flight.half, flight.top + i * dy, flight.half * 2, dy, '#927b57')
   if (level === 1) {
+    for (const [x, z] of [...trees, ...palms]) {
+      g += `<circle cx="${x}" cy="${z}" r="1.12" fill="#354e34" stroke="#a6b881"/>`
+    }
+    const { rx, rz, z, deckX, deckZ, bridge, run } = pool
+    for (let j = 0; j < 3; j++) {
+      const a = rx - j * 0.4,
+        b = rz - j * 0.4
+      g += rect(-a, z - b, 2 * a, 2 * b, '#345255', '#8bacac')
+    }
     g +=
-      rect(-6.64, -5.23, 13.28, 10.46, '#325056', '#9bc6c6') +
-      rect(-0.92, -5.6, 1.84, 11.2, '#88785e') +
-      rect(-7, -1, 14, 2, '#88785e') +
-      rect(-3.2, -2.7, 6.4, 5.4, '#88785e')
+      rect(-bridge, z - rz - run, 2 * bridge, 2 * (rz + run), '#88785e') +
+      rect(-rx - run, z - bridge, 2 * (rx + run), 2 * bridge, '#88785e') +
+      rect(-deckX, z - deckZ, 2 * deckX, 2 * deckZ, '#b09a73')
     g += rect(-1.45, -23.45, 2.9, 1.5, '#8a7955') + cornerMarkup()
+    if (!overview) g += northMark(-22.42, -15.9, 1.39)
   }
-
-  if (level === 1 && !overview) g += northMark(-24.36, -16.3, 1.45)
   return g
 }
 
@@ -123,9 +135,9 @@ export function overviewMarkup(opened = false, print = false) {
       <g fill="#ffe1a6" stroke="#312a1d" stroke-width=".08">
         <path d="M-.82 -42L1.25 -43.2 -.82 -44.4 -.37 -43.2Z"/>
         <path d="M-1.1 -33L0 -35 1.1 -33 0 -33.4Z"/>
-        <path d="M14.9 0L16 -2 17.1 0 16 -.4Z"/>
+        <path d="M-1.1 0L0 -2 1.1 0 0 -.4Z" transform="translate(${galleryX} 0)"/>
         <path d="M-1.1 18.9L1.1 20 -1.1 21.1 -.7 20Z"/>
-        <path d="M9 -21.2L7 -20.1 9 -19 8.6 -20.1Z"/>
+        <path d="M8 -21.1L6 -20 8 -18.9 7.6 -20Z"/>
         <path d="M0 -1.3L1.1 .85 0 .48 -1.1 .85Z" transform="translate(${roadX} ${roadZ}) rotate(${-gateDegrees})"/>
       </g>${print ? '' : northMark(-51, -39, 2.44)}`
 }

@@ -85,7 +85,7 @@ try {
 }
 architecture()
 inCellar(stairwell, dungeon, doorPanel)
-ground(compact)
+const setWater = ground(compact)
 plants()
 crafts()
 inGateFrame(at, gateLeaves)
@@ -98,7 +98,7 @@ hinge.add(movingPanel)
 scene.add(hinge)
 halos()
 pollen()
-initUI()
+initUI(setWater)
 
 let padActive = false
 window.addEventListener('gamepadconnected', () => (padActive = true))

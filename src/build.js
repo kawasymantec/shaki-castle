@@ -1,3 +1,4 @@
+import { halfWidth, halfLength } from './court-plan.js'
 import * as T from 'three'
 import { diffuse } from './diffuse.js'
 
@@ -418,7 +419,8 @@ export function finish() {
         x = b.p[t],
         y = b.p[t + 1],
         z = b.p[t + 2]
-      const recess = b.zone === 'approach' ? 0.06 : clamp(max(abs(x) - 13.9, abs(z) - 17.9) / 4)
+      const recess =
+        b.zone === 'approach' ? 0.06 : clamp(max(abs(x) - halfWidth + 0.1, abs(z) - halfLength + 0.1) / 4)
       const dungeon = z < -21.58 && (b.zone === 'cellar' || abs(x) < 6) && y < 4.3
       const az = dungeon ? 0.138 : 1 - recess * 0.61
       const child = pow(clamp(1 - abs(y - 0.38) / 0.75), 3)

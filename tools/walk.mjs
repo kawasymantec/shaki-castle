@@ -27,7 +27,18 @@ import {
   forecourt,
   squareHeight,
 } from '../src/approach-plan.js'
-import { high } from '../src/court.js'
+import { high, low } from '../src/court.js'
+import {
+  halfWidth,
+  halfLength,
+  pool,
+  galleryX,
+  galleryZ,
+  flight,
+  lawn,
+  palms,
+  trees,
+} from '../src/court-plan.js'
 import { cells, route, chair, roomAt, hall, door, desk, seat, openDoor } from '../src/cellar-plan.js'
 import { jailY } from '../src/cells.js'
 
@@ -47,8 +58,8 @@ function walkTo(x, z) {
 }
 const go = (id) => teleport(places.find((d) => d.id === id))
 // The village must face the southwest corner without mirroring the road.
-equal(corner.x, -16)
-equal(corner.z, 20)
+equal(corner.x, -galleryX)
+equal(corner.z, galleryZ)
 const [gateX, gateZ] = worldPoint(0, wicket.z)
 const [openingX, openingZ] = worldPoint(wicket.x, wicket.z)
 const [wellX, wellZ] = worldPoint(well.x, well.z)
@@ -91,13 +102,13 @@ for (const [x, z] of [
   [0, corner.join],
 ])
   walkTo(...worldPoint(x, z))
-walkTo(-16, -20)
-walkTo(-16, 20)
-walkTo(16, 20)
+walkTo(-galleryX, -galleryZ)
+walkTo(-galleryX, galleryZ)
+walkTo(galleryX, galleryZ)
 move(5, 5)
-assert.ok(p.x <= 17.23 && p.z <= 21.25, 'the old southeast corner must be closed')
-walkTo(16, 20)
-walkTo(16, -20)
+assert.ok(p.x <= halfWidth + 3.23 && p.z <= halfLength + 3.25, 'the old southeast corner must be closed')
+walkTo(galleryX, galleryZ)
+walkTo(galleryX, -galleryZ)
 assert.equal(placeName(), '石の回廊')
 go('entrance')
 walkTo(...worldPoint(1.46, 31.32))
@@ -216,28 +227,73 @@ assert.equal(toggleDoor(), true)
 advanceDoor(1)
 walkTo(...route[1])
 walkTo(...route[0])
-walkTo(0, -13)
-equal(p.floor, 0)
-teleport({ ...places.find((d) => d.id === 'garden'), x: -8, z: -9 })
-move(0, -11)
+// The north gallery is usable below the upper landing, from either side.
+walkTo(0, -galleryZ)
+equal(p.floor, low)
+move(0, 6)
+assert.ok(p.z < flight.top, 'no walking through the back of the upper stair')
+walkTo(0, -galleryZ)
+walkTo(-galleryX, -galleryZ)
+walkTo(-galleryX, pool.z)
+walkTo(0, pool.z)
+equal(p.floor, pool.rise)
+assert.ok(Math.abs(halfLength / halfWidth - 342 / 201) < 0.02)
+assert.ok(Math.abs((halfLength - pool.z) / (2 * halfLength) - 94 / 342) < 0.01)
+assert.ok(lawn.south < pool.z - pool.rz && lawn.north > flight.foot)
+assert.ok(palms.length === 2 && palms.every(([, z]) => z < lawn.south && z > lawn.north))
+assert.ok(trees.every(([x, z]) => z < flight.foot && Math.abs(x) > flight.half))
+// Each bridge works in both directions. The rim and pier rails remain solid.
+for (const s of [-1, 1]) {
+  walkTo(s * 8.38, pool.z)
+  equal(p.floor, 0)
+  walkTo(s * 5, pool.z)
+  move(0, 3 * s)
+  assert.ok(Math.abs(p.z - pool.z) < pool.bridge)
+  walkTo(0, pool.z)
+  walkTo(0, pool.z + 7.8 * s)
+  equal(p.floor, 0)
+  walkTo(0, pool.z + 5 * s)
+  move(3 * s, 0)
+  assert.ok(Math.abs(p.x) < pool.bridge)
+  walkTo(0, pool.z)
+}
+walkTo(0, pool.z + 8.02)
+walkTo(-3, p.z)
+move(0, -5)
+assert.ok(p.z > pool.z + pool.rz)
+walkTo(-3, pool.z + 8.02)
+walkTo(0, p.z)
+walkTo(0, -5)
+move(3, 0)
+assert.ok(p.x < lawn.inner)
+walkTo(0, -5)
+// The only upper flight is ahead on the path, between the two trees.
+walkTo(flight.x, -galleryZ)
 equal(p.floor, high)
-move(24, 0)
-equal(p.x, 16)
-move(0, 40)
-move(-8, 0)
-equal(p.z, 20)
-move(0, -11)
+assert.equal(currentLevel(), 2)
+for (const [x, z] of [
+  [galleryX, -galleryZ],
+  [galleryX, galleryZ],
+  [8, galleryZ],
+  [-galleryX, galleryZ],
+  [-galleryX, -galleryZ],
+  [flight.x, -galleryZ],
+]) {
+  walkTo(x, z)
+  equal(p.floor, high)
+  if (x === 8) {
+    move(0, -6)
+    assert.ok(p.z > halfLength, 'no opening where the southeast stair was removed')
+    walkTo(x, z)
+  }
+}
+walkTo(flight.x, -10.6)
 equal(p.floor, 0)
+walkTo(0, pool.z)
+equal(p.floor, pool.rise)
 go('water')
-move(-p.x, -p.z)
-equal(p.floor, 0.53)
-move(0, -19)
-equal(p.floor, 0.36)
-move(0, 19)
-move(6, 0)
-equal(p.x, 6)
-move(0, 4)
-assert.ok(p.z < 0.72, 'the pond edge must stop the player')
+equal(p.floor, pool.rise)
+assert.equal(placeName(), '水盤のテラス')
 console.log(
   places.length,
   'destinations, all five cells, grilles, chamber route both ways, stairs, guided walk, both directions through the southwest gate and terrace passed.',

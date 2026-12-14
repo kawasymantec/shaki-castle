@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { sin, cos, TAU, PI, rand, grid, at, post, surface, mats, box } from './build.js'
-import { high, low, wings } from './court.js'
+import { wings } from './court-plan.js'
+import { high, low } from './court.js'
 
 function canvasMap(w, h, draw) {
   const canvas = document.createElement('canvas')
@@ -230,14 +231,14 @@ export function crafts() {
     [2, 1, 2.14, 1.82, 0.93],
     [3, -1, 1.71, 1.85, 1.32],
   ]) {
-    const [x, z, a] = wings[side]
-    at(x, high, z, a, () => at(index * 4, 0, 0, 0, () => hanging(width, height, tint)))
+    const [x, z, a, , span] = wings[side]
+    at(x, high, z, a, () => at(index * span, 0, 0, 0, () => hanging(width, height, tint)))
   }
   for (let [x, z] of [
     [4, -21.2],
     [-8, -21.12],
     [7.96, 21.2],
-    [-12, 21.1],
+    [-8.9, 21.1],
   ]) {
     urn(x + 1.13, low, z, 1.05)
     urn(x + 0.67, low, z - 0.14, 0.69)

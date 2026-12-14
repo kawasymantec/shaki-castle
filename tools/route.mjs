@@ -1,3 +1,4 @@
+import { pool } from '../src/court-plan.js'
 import { overviewMarkup } from '../src/approach-art.js'
 import { basin, path, well, wicket, worldPoint } from '../src/approach-plan.js'
 import { door } from '../src/cellar-plan.js'
@@ -50,7 +51,9 @@ export function routeSheet() {
     <g transform="translate(${x0} ${y0}) scale(${scale})" stroke-width=".16" stroke-linejoin="round" stroke-linecap="round" fill="none">
       ${overviewMarkup(false, true)}
     </g>
-    <text x="${x0}" y="700" text-anchor="middle" font-size="22" font-family="${serif}">中庭</text>
+    ${leader([0, -4], 464, 729, '中庭の小道', 'end')}
+    ${leader([0, pool.z], 909, 777, '石のテラス')}
+    ${leader([0, -14], 885, 529, '二階への石段')}
     ${leader([door.x, door.z], 559, 243, '牢屋の扉', 'end')}
     ${leader([0, -31.4], 559, 368, '地下通路', 'end')}
     ${leader([0, -24.6], 838, 416, '地下への階段')}
@@ -61,7 +64,7 @@ export function routeSheet() {
       '椅子が見えます。',
     ])}
     ${caption(80, 540, '02', '一階の回廊', [
-      '水盤の脇を抜け、アーチの先を右へ。',
+      '大門の間を抜け、アーチの先を右へ。',
       '中庭を左手に南側の回廊を進み、',
       '南東と北東の角で左に曲がります。',
     ])}
@@ -76,7 +79,7 @@ export function routeSheet() {
     ])}
     ${leader(path[0], 405, 1307, 'オルコ村の坂道')}
     <g font-size="20" fill="#e0d4b8">
-      <text x="66" y="1410">玄関の位置はシェキ歴史地区の世界遺産推薦書（2017年、33頁、図2.11）を参照しました。</text>
+      <text x="66" y="1410">玄関と中庭はシェキ歴史地区の世界遺産推薦書（2017年、33頁、図2.11）を参照しました。</text>
       <text x="66" y="1446">北は散策マップの上方向です。村からの距離、城内の経路、地下階段と牢の配置は推定です。</text>
     </g>
   </g>

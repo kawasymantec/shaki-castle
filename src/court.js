@@ -1,3 +1,4 @@
+import { wings, flight } from './court-plan.js'
 import { inGateFrame, basin, corner } from './approach-plan.js'
 import {
   PI,
@@ -21,12 +22,6 @@ import {
 export const low = 0.36,
   step = 4.12,
   high = low + step
-export const wings = [
-  [0, -18, 0, 7],
-  [14, 0, -PI / 2, 9],
-  [0, 18, PI, 7],
-  [-14, 0, PI / 2, 9],
-]
 const top = high + step
 const side = [-1, 1]
 
@@ -164,26 +159,26 @@ function windowAt(x, y, z) {
     box('stone', 0, -0.633, 0.08, 0.97, 0.096, 0.27, 0.78)
   })
 }
-function rail() {
-  box('wood', 0, 0.078, 0, 3.46, 0.125, 0.18, 0.71)
-  box('wood', 0, 1.026, 0, 3.5, 0.095, 0.17)
-  box('wood', 0, 0.959, 0, 3.5, 0.046, 0.105, 0.71)
+function rail(span = 4) {
+  box('wood', 0, 0.078, 0, span - 0.54, 0.125, 0.18, 0.71)
+  box('wood', 0, 1.026, 0, span - 0.5, 0.095, 0.17)
+  box('wood', 0, 0.959, 0, span - 0.5, 0.046, 0.105, 0.71)
   for (let i = -7; i <= 7; i++) {
-    let x = 0.217 * i
+    let x = ((span - 0.96) / 14) * i
     post('wood', x, 0.114, 0, 0.041, 0.842, 0.042, 7, rand(0.7, 1.1), false)
     for (let y of [0.22, 0.77]) post('wood', x, y, 0, 0.057, 0.07, 0.057, 6, 1, false)
     post('wood', x, 0.37, 0, 0.057, 0.22, 0.04, 7, 0.96, false)
   }
 }
-function bay(index, count, level, wing) {
+function bay(index, count, level, wing, span) {
   const through = level === 0 && wing === 0 && index === 0
   const y = low + step * level
-  const stairs = wing % 2 === 0 && index === -2
-  at(index * 4, y, 0, 0, () => {
-    arch(1.655, 1.875, 1.74, step, 0.72, 'rubble', 1.53, 0.209)
-    if (level > 0 && !stairs) rail()
+  const stairs = wing === 0 && index === 0
+  at(index * span, y, 0, 0, () => {
+    arch(span / 2 - 0.345, 1.875, 1.74, step, 0.72, 'rubble', 1.53, 0.209)
+    if (level > 0 && !stairs) rail(span)
     if (!through) {
-      box('rubble', 0, step / 2, -3.91, 4, step, 0.34, 0.62, 0.75)
+      box('rubble', 0, step / 2, -3.91, span, step, 0.34, 0.62, 0.75)
       door(0, 0, -3.72)
       if ((index + level) % 2 === 0) windowAt(-1.26, 1.49, -3.72)
       else windowAt(1.26, 1.49, -3.72)
@@ -192,7 +187,7 @@ function bay(index, count, level, wing) {
     grid('brick', 12, 4, (u, v) => {
       let a = (u - 0.5) * PI
       return [
-        2 * sin(a),
+        (span / 2) * sin(a),
         3.01 + 0.94 * cos(a),
         v * 3.45 - 3.79,
         3.67 * u,
@@ -204,11 +199,12 @@ function bay(index, count, level, wing) {
       ]
     })
     if (level === 1) {
-      box('rubble', 0, step + 0.065, 0, 4, 0.15, 0.75, 1.26)
-      for (let j = 0; j < 9; j++) box('wood', -1.78 + (j * 4) / 9, step + 0.18, 0.41, 0.121, 0.16, 0.84, 0.84)
+      box('rubble', 0, step + 0.065, 0, span, 0.15, 0.75, 1.26)
+      for (let j = 0; j < 9; j++)
+        box('wood', (span * (j - 4)) / 9, step + 0.18, 0.41, 0.121, 0.16, 0.84, 0.84)
     }
-    if (index === -(count - 1) / 2) pillar(-2, y, level, index, wing)
-    pillar(2, y, level, index + 1, wing)
+    if (index === -(count - 1) / 2) pillar(-span / 2, y, level, index, wing)
+    pillar(span / 2, y, level, index + 1, wing)
   })
 }
 function pillar(x, y, level, i, wing) {
@@ -233,10 +229,10 @@ function pillar(x, y, level, i, wing) {
   })
 }
 
-function gallery(count, wing) {
-  const w = count * 4
+function gallery(count, wing, span) {
+  const w = count * span
   for (let level = 0; level <= 1; level++) {
-    for (let i = -(count - 1) / 2; i <= (count - 1) / 2; i++) bay(i, count, level, wing)
+    for (let i = -(count - 1) / 2; i <= (count - 1) / 2; i++) bay(i, count, level, wing, span)
     const f = low + step * level
     box('blocks', 0, f - 0.17, -1.7, w, 0.32, 4.18, 0.89, 0.98)
     floor('tile', 0, f, -1.72, w, 4.2, 0.87, 0.67)
@@ -280,33 +276,42 @@ function gallery(count, wing) {
 }
 
 function stair() {
-  for (let i = 0; i < 24; i++) {
-    const y = low + ((i + 1) * step) / 24
-    box('blocks', 0, y / 2, 7.9 - (i + 0.5) * 0.31, 2.28, y, 0.314, 0.96)
-    box('stone', 0, y - 0.04, 7.94 - i * 0.31, 2.29, 0.08, 0.092)
-  }
-  for (let s of side) {
-    for (let i = 0; i <= 12; i++) {
-      const y = low + (i * step) / 12,
-        z = 7.92 - i * 0.62
-      post('wood', s * 1.1, y - 0.23, z, 0.062, 1.21, 0.054, 8)
-      post('gold', s * 1.1, y + 0.96, z, 0.072, 0.072, 0.062, 8)
+  const { foot, top, half, steps } = flight
+  const run = foot - top,
+    tread = run / steps
+  for (let i = 0; i < steps; i++) {
+    const h = (high * (i + 1)) / steps,
+      z = run - (i + 0.5) * tread
+    box('blocks', 0, h / 2, z, half * 2, h, tread + 0.002, 0.96)
+    box('stone', 0, h - 0.04, z + tread / 2, half * 2 + 0.02, 0.08, 0.088)
+    for (const side of [-1, 1]) {
+      const x = side * (half - 0.06)
+      box('rubble', x, h / 2 + 0.105, z, 0.235, h + 0.21, tread + 0.003, 1.12)
+      box('rock', x, h + 0.21, z, 0.248, 0.058, tread + 0.012, 1.12)
     }
-    grid('wood', 4, 1, (u, v) => {
+  }
+  for (const s of side) {
+    for (let j = 0; j <= 10; j++) {
+      const t = j / 10
+      post('wood', s * (half - 0.06), 0.205 + high * t, run * (1 - t), 0.069, 0.905, 0.063, 8)
+    }
+    grid('wood', 8, 1, (u, v) => {
       const a = TAU * u
       return [
-        s * 1.1 + 0.087 * sin(a),
-        low + 0.96 + v * step + 0.077 * cos(a),
-        7.92 - v * 7.44,
-        u * 0.39,
-        v * 8.6,
+        s * (half - 0.06) + 0.083 * sin(a),
+        1.11 + v * high + 0.085 * cos(a),
+        run * (1 - v),
+        u * 0.45,
+        v * 7.5,
         sin(a),
         cos(a),
-        cos(a) * 0.55,
+        (cos(a) * high) / run,
       ]
     })
+    box('wood', s * 1.45, high + 0.53, -0.46, 0.09, 1.04, 0.12)
+    for (const offset of [0.1, 1.02]) box('wood', s * 1.39, high + offset, -0.46, 0.66, 0.09, 0.16)
   }
-  box('blocks', 0, high - 0.14, 0.4, 2.29, 0.28, 0.9)
+  box('blocks', 0, high - 0.14, -0.32, half * 2, 0.28, 0.64)
 }
 
 function gatehouse() {
@@ -395,11 +400,11 @@ function gatehouse() {
   })
 }
 export function architecture() {
-  wings.forEach(([x, z, a, count], i) =>
+  wings.forEach(([x, z, a, count, span], i) =>
     at(x, 0, z, a, () => {
-      gallery(count, i)
-      if (i % 2 === 0) at(-8, 0, 0, 0, stair)
+      gallery(count, i, span)
     }),
   )
+  at(flight.x, 0, flight.top, 0, stair)
   inGateFrame(at, gatehouse)
 }

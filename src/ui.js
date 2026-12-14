@@ -112,7 +112,7 @@ function floorPlan(level) {
   all('#floors button').forEach((b) => b.classList.toggle('selected', +b.dataset.floor === level))
   const cellar = level === 0
   const exterior = level === 3
-  const views = [basementView, courtView, { w: 44, h: 56, cx: 0, cz: 4 }, entranceView, overviewView]
+  const views = [basementView, courtView, { w: 38, h: 51, cx: 0, cz: 0 }, entranceView, overviewView]
   const { w, h, cx, cz } = views[level]
   $('#overviewNote').hidden = !overview
   map.classList.toggle('cellar', cellar)
@@ -236,7 +236,13 @@ const clean = () => {
   document.body.classList.toggle('clean')
   $('#hud').inert = document.body.classList.contains('clean')
 }
-export function initUI() {
+export function initUI(setWater) {
+  const water = $('#fillPool')
+  water.onchange = () => {
+    setWater(water.checked)
+    state.moved = state.instant = true
+  }
+  if (water.checked) setWater(true)
   const options = all('#quality button')
   const selectQuality = (value) => {
     if (!options.some((b) => b.dataset.quality === value)) return

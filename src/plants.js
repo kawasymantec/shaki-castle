@@ -16,7 +16,8 @@ import {
   at,
   world,
 } from './build.js'
-import { wings, high } from './court.js'
+import { high } from './court.js'
+import { wings, trees, palms, lawn, insetAt } from './court-plan.js'
 const vec = (x, y, z) => new T.Vector3(x, y, z)
 const color = (c, lum = 1) => new T.Color(c).multiplyScalar(lum)
 
@@ -147,14 +148,6 @@ export function tree(x, z, h, r, col) {
   }
   clump(x, h * 0.86, z, r * 0.65, h * 0.225, col, 20, 1.1)
 }
-function cypress(x, z, h, r) {
-  post('bark', x, 0.08, z, 0.093, h * 0.77, 0.025, 8)
-  for (let i = 0; i < 10; i++) {
-    let y = 0.11 + h * (0.18 + i * 0.083),
-      w = r * (1 - i * 0.087)
-    clump(x, y, z, w, h * 0.161, 0x596b27, 13)
-  }
-}
 function palm(x, z, h) {
   post('bark', x, 0, z, 0.215, h, 0.15, 9)
   for (let i = 0; i < 38; i++) {
@@ -239,63 +232,57 @@ function shrub(x, z, r, c) {
 }
 export function plants() {
   foliage()
-  tree(-4.6, -11.78, 8.6, 3.72, 0x9fb544)
-  tree(5.03, -13, 6.54, 2.39, 0x9ba733)
-  tree(4.6, 12, 8.6, 3.1, 0xdd962e)
-  tree(-5.92, 13.5, 7.86, 3.53, 0x87a431)
-  palm(3.6, -8.3, 3.04)
-  palm(-3, 9.58, 2.9)
-  for (let s of [-1, 1]) {
-    cypress(6.04 * s, -14.27, 7.24, 1.17)
-    cypress(-1.94 * s, 14.44, 5.71, 0.95)
-    for (let j of [-1, 1]) {
-      for (let l = 0; l < 49; l++) {
-        let x = rand(1.79, 6.57),
-          z = rand(6.47, 15.08)
-        if (l < 18) z = rand(6.49, 7.1)
-        shrub(x * j, z * s, rand(0.27, 0.66), [0xffcf6f, 0xfff0be, 0xc72226, 0xff4455, null, null][l % 6])
+  for (const [x, z] of trees) tree(x, z, 11.27, 2.85, 0x87a745)
+  for (const [x, z, h] of palms) palm(x, z, h)
+  for (const s of [-1, 1]) {
+    // Preserve the view down the central path. Roses follow the margins
+    // of each lawn so the two palms stand free of the flower beds.
+    for (const edge of [lawn.inner + 0.38, lawn.outer - 0.37]) {
+      for (let i = 0; i < 21; i++) {
+        const z = lawn.south - 0.42 - i * 0.49,
+          x = s * (edge + rand(-0.07, 0.07))
+        shrub(x, z, rand(0.41, 0.69), [0xcf2433, 0xffdaa3, 0xb61622, 0xf38169, 0xec2837][i % 5])
       }
-      for (let i = 0; i < 630; i++) {
-        let x = rand(1.46, 6.92) * j,
-          z = rand(6.28, 15.29) * s,
-          h = rand(0.063, 0.254),
-          a = rand(0, TAU)
-        let col = color(0x7f9622, rand(0.4, 1.18))
-        for (let k = 0; k < 4; k++) {
-          let t = a + k * 1.66
-          grid(
-            'blade',
-            1,
-            1,
-            (u, v) => {
-              let w = (u - 0.5) * (0.034 - 0.032 * v)
-              return [
-                x + w * cos(t) + sin(t) * v * 0.087,
-                0.128 + h * v,
-                z - w * sin(t) + cos(t) * v * 0.084,
-                u,
-                v,
-                sin(t),
-                1,
-                cos(t),
-                0.18 + v,
-              ]
-            },
-            col,
-          )
-        }
+    }
+    for (let i = 0; i < 1400; i++) {
+      const z = rand(lawn.north + 0.1, lawn.south - 0.1),
+        inset = insetAt(z) + 0.09,
+        x = s * rand(lawn.inner + inset, lawn.outer - inset),
+        h = rand(0.041, 0.136),
+        a = rand(0, TAU)
+      let col = color(0x7f9622, rand(0.4, 1.18))
+      for (let k = 0; k < 4; k++) {
+        let t = a + k * 1.66
+        grid(
+          'blade',
+          1,
+          1,
+          (u, v) => {
+            let w = (u - 0.5) * (0.034 - 0.032 * v)
+            return [
+              x + w * cos(t) + sin(t) * v * 0.087,
+              0.088 + h * v,
+              z - w * sin(t) + cos(t) * v * 0.084,
+              u,
+              v,
+              sin(t),
+              1,
+              cos(t),
+              0.18 + v,
+            ]
+          },
+          col,
+        )
       }
-      pot(j * 2.23, 0.37, s * 17.21, 0.39)
-      pot(j * 13.28, 0.36, s * 2.24, 0.41)
     }
   }
-  wings.forEach(([x, z, a, n]) =>
+  wings.forEach(([x, z, a, n, span], wing) =>
     at(x, high, z, a, () => {
       for (let i = -(n - 1) / 2; i <= (n - 1) / 2; i++) {
-        if (i === -2 || i % 3 === 1) continue
-        pot(i * 4 + 1.17, 0, -0.36, 0.36)
+        if ((wing === 0 && i === 0) || i % 3 === 1) continue
+        pot(i * span + 1.17, 0, -0.36, 0.36)
         for (let k = 0; k < 6; k++)
-          clump(i * 4 + 1.26 + rand(-0.23, 0.22), 0.22 - k * 0.194, 0.56, 0.323, 0.46, 0x74932b, 5)
+          clump(i * span + 1.26 + rand(-0.23, 0.22), 0.22 - k * 0.194, 0.56, 0.323, 0.46, 0x74932b, 5)
       }
     }),
   )
