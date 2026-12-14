@@ -1,6 +1,7 @@
 import {
   halfWidth,
   halfLength,
+  mouth,
   galleryX,
   galleryZ,
   pool,
@@ -20,6 +21,9 @@ import {
   forecourt,
   stepEnd,
   basin,
+  passagePlan,
+  recesses,
+  gateAxis,
   hall,
   hallEntry,
   octagon,
@@ -36,7 +40,7 @@ export const entranceView = { w: 36, h: 48, cx: 0, cz: 49 }
 export const courtView = { w: 45, h: 62, cx: -5.25, cz: 6 }
 export const overviewView = { w: 94, h: 124, cx: -15, cz: 6 }
 const gateDegrees = (corner.angle * 180) / Math.PI
-const gateTransform = `translate(${corner.x} ${corner.z}) rotate(${-gateDegrees}) translate(0 ${-corner.join})`
+const gateTransform = `translate(${gateAxis.x} ${gateAxis.z}) rotate(${-gateDegrees}) translate(0 ${-corner.join})`
 
 // Only the close-up of the street is rotated to face the gate.
 function northMark(x, z, scale, angle = 0) {
@@ -56,16 +60,33 @@ function routeMarkup(points) {
 function hallMarkup() {
   const walls = octagon(hall.apothem)
   const rim = octagon(basin.r * Math.cos(Math.PI / 8))
-  return `<path d="M-2.82 17L-1.56 19V${walls[0][1]}H${walls[0][0]}L${walls.slice(2).reverse().join(' ')} ${walls[1]}H1.56V19L2.82 17" fill="#615843"/>
+  return `<path d="M${walls[0]}L${walls.slice(2).reverse().join(' ')} ${walls[1]}" fill="#615843"/>
     <polygon points="${rim.join(' ')}" fill="#325056" stroke-width=".22"/>
     ${rect(wicket.x - wicket.width / 2, hallEntry, wicket.width, wicket.z + 0.32 - hallEntry, '#ba9762')}`
+}
+function openingMarkup([[x, z], [bx, bz], width, t], index) {
+  const angle = (Math.atan2(bz - z, bx - x) * 180) / Math.PI
+  let g =
+    '<g transform="translate(' +
+    (x + (bx - x) * t) +
+    ' ' +
+    (z + (bz - z) * t) +
+    ') rotate(' +
+    angle +
+    ')" stroke-width=".095">'
+  if (index === 0) g += rect(-width / 2, -0.18, width, 0.27, '#ba9762')
+  else for (let i = 0; i < 5; i++) g += rect(-width / 2, -0.3 * (i + 1), width, 0.3, '#927b57')
+  return g + '</g>'
 }
 function cornerMarkup() {
   const points = [exteriorPath.at(-1), ...vestibulePath].map(([u, v]) => worldPoint(u, v))
   return (
     `<g transform="${gateTransform}">
     ${hallMarkup()}
-    </g>` + routeMarkup([...points, ...courtPath])
+    </g>
+    <path d="M${passagePlan.join(' ')}" fill="#615843"/>
+    ${rect(mouth.front - 0.03, mouth.north, -halfWidth - mouth.front + 0.19, mouth.south - mouth.north, '#615843', 'none')}
+    ${recesses.map(openingMarkup).join('')}` + routeMarkup([...points, ...courtPath])
   )
 }
 export function exteriorMarkup(sheet = false) {

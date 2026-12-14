@@ -14,6 +14,7 @@ import {
   startTour,
   currentLevel,
   domeView,
+  passageView,
   places,
   player,
   placeName,
@@ -106,6 +107,7 @@ export function updateHud() {
 }
 
 function destination(id) {
+  if (id === 'passage') return passageView
   return id === 'dome' ? domeView : places.find((place) => place.id === id)
 }
 function floorPlan(level) {
@@ -185,7 +187,8 @@ function floorPlan(level) {
       '</button>'
     links += '<button ' + attr + active + '><b>0' + (i + 1) + '</b>' + d.title + '</button>'
     if (level === 1 && d.id === 'gate')
-      links += '<button data-to="dome"><b aria-hidden="true">↗</b>ドームを見上げる</button>'
+      links +=
+        '<button data-to="dome"><b aria-hidden="true">↗</b>ドームを見上げる</button><button data-to="passage"><b aria-hidden="true">→</b>中庭へのアーチ</button>'
   })
   $('#drawing').innerHTML =
     '<div style="position:relative"><svg viewBox="' +

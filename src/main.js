@@ -20,6 +20,7 @@ import {
   fast,
 } from './build.js'
 import { createQuality } from './quality.js'
+import { buildPassage } from './passage.js'
 import { gatehouse } from './vestibule.js'
 import { architecture } from './court.js'
 import { ground } from './garden.js'
@@ -99,6 +100,7 @@ try {
 }
 architecture()
 inGateFrame(at, gatehouse)
+buildPassage()
 inCellar(stairwell, dungeon, doorPanel)
 const setWater = ground(compact)
 plants()

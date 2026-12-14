@@ -1,7 +1,7 @@
 import { Color } from 'three'
-import { PI, TAU, sin, cos, at, world, lamps, grid, box, post, face, floor } from './build.js'
+import { PI, TAU, sin, cos, at, world, lamps, grid, box, post, face } from './build.js'
 import { hall, hallEntry, hallExit, hallSides, basin, wicket } from './approach-plan.js'
-import { arch, high, low, step, lamp, rail } from './court.js'
+import { arch, low, rail } from './court.js'
 
 const radius = hall.apothem
 const cornerSlope = Math.tan(PI / 8)
@@ -17,21 +17,6 @@ const brick = new Color(2.73, 4.94, 7.35)
 const walnut = new Color(11.6, 23.5, 37.5)
 const honey = new Color(13.7, 21.1, 25.36)
 const panes = [new Color(2.96, 9, 12.9), new Color(5.78, 19.5, 30.2), new Color(8.29, 28.4, 43.5)]
-
-function passage() {
-  const end = hallExit
-  floor('pave', 0, low - 0.006, (end + 17.04) / 2, 5.68, end - 16.99, 2.14, 0.36)
-  box('wood', 0, high - 0.18, (end + 17.18) / 2, 5.79, 0.35, end - 17.18, 1.49)
-  for (const s of signs) {
-    at(s * 2.25, 0, 17.79, -s * 0.605, () =>
-      box('rubble', 0, low + step / 2, 0, 0.45, step, 2.34, 1.57, 0.42),
-    )
-    box('rubble', s * 1.75, low + step / 2, (end + 18) / 2, 0.47, step, end - 18, 2.76, 0.39)
-    box('blocks', s * 1.74, 0.5, (end + 18) / 2, 0.53, 0.29, end - 18, 1.93)
-  }
-  at(0, low, 18.88, 0, () => arch(1.527, 1.79, 1.26, step - 0.05, 0.66, 'brick', 1.52, 0.171))
-  at(1.16, 2.51, 19.98, -PI / 2, () => lamp(0, 0, 0, 0.79, 1.84, true))
-}
 
 // Each shop occupies one plane of the octagon. The glass is recessed
 // between four timber leaves with separate lower panels and transoms.
@@ -86,12 +71,7 @@ function galleryFace(i) {
     for (const s of signs) box('rubble', s * (half + 0.23), 1.41, -depth / 2, 0.46, 2.86, depth, 3.5)
     return
   }
-  if (i === 0) {
-    const opening = 1.515
-    for (const s of signs)
-      box('rubble', (s * (half + opening)) / 2, deck / 2, -0.09, half - opening, deck, 0.18, lime)
-    for (let k = -9; k <= 9; k++) box('door', k * 0.16, deck - 0.204, -0.62, 0.155, 0.069, 1.85, honey)
-  } else shopfront()
+  if (i !== 0) shopfront()
 
   const r = 1.106
   at(0, deck, -0.19, 0, () => {
@@ -341,7 +321,6 @@ function fountain() {
 }
 
 export function gatehouse() {
-  passage()
   at(0, low, hall.z, 0, () => {
     grid(
       'pave',

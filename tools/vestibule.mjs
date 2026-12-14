@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict'
 import { FogExp2, Raycaster, Vector3 } from 'three'
 import { at, scene, surface, finish, setDetail } from '../src/build.js'
-import { hall, inGateFrame, worldPoint } from '../src/approach-plan.js'
-import { low } from '../src/court.js'
+import { hall, hallExit, passage, inGateFrame, worldPoint } from '../src/approach-plan.js'
+import { architecture, low } from '../src/court.js'
+import { buildPassage } from '../src/passage.js'
+import { halfWidth, mouth } from '../src/court-plan.js'
+import { passageView } from '../src/navigation.js'
 import { gatehouse } from '../src/vestibule.js'
 
 // Build the real indexed geometry with untextured materials for Node.
 for (const name of [
+  'tile',
+  'roof',
+  'stone',
   'pave',
   'brick',
   'rubble',
@@ -22,7 +28,9 @@ for (const name of [
 ])
   surface(name, 1, {})
 scene.fog = new FogExp2()
+architecture()
 inGateFrame(at, gatehouse)
+buildPassage()
 finish()
 scene.updateMatrixWorld()
 for (const mesh of scene.children) {
@@ -48,3 +56,40 @@ for (const level of [0, 1, 2]) {
   }
 }
 console.log('512 upward rays reached the brick vault at each of three detail levels.')
+
+// Look from the timber threshold directly through the west arcade.
+// A central pier or a remnant of the raised gallery would intercept
+// these rays even if the navigation mesh allowed walking through it.
+for (const level of [0, 1, 2]) {
+  setDetail(level)
+  // Trace the change from flat timber to curved masonry, including the
+  // bend. A ray that escapes to an upper storey indicates a missing face.
+  const wood = worldPoint(0.1, (hallExit + passage.archDepth) / 2)
+  for (const [px, pz, ceiling] of [
+    [...wood, 'door'],
+    [mouth.back - 0.26, mouth.center + 0.22, 'brick'],
+    [mouth.front - 0.64, mouth.center, 'brick'],
+  ]) {
+    const vertical = new Raycaster(new Vector3(px, 1.42, pz), new Vector3(0, 1, 0), 0, 2.08)
+    const roof = vertical.intersectObjects(scene.children)[0]
+    assert.equal(roof?.object.name, ceiling, 'ceiling at ' + px + ', ' + pz)
+    vertical.ray.direction.y = -1
+    assert.equal(vertical.intersectObjects(scene.children)[0]?.object.name, 'pave')
+  }
+  for (const height of [0.12, 1.35, 1.82]) {
+    const near = height < 1
+    const from = near
+      ? new Vector3(mouth.back + 0.5, height, mouth.center)
+      : new Vector3(passageView.x, height, passageView.z)
+    for (const dz of [-0.25, 0, 0.25]) {
+      const target = new Vector3(-halfWidth + 0.72, height, (near ? mouth.center : mouth.north + 0.59) + dz)
+      const sight = new Raycaster(from, target.clone().sub(from).normalize(), 0, from.distanceTo(target))
+      const hit = sight.intersectObjects(scene.children)[0]
+      assert.ok(
+        !hit,
+        'Obstruction at detail ' + level + ': ' + hit?.object.name + ' at ' + hit?.point.toArray(),
+      )
+    }
+  }
+}
+console.log('Clear passage through the west arch at all three detail levels.')

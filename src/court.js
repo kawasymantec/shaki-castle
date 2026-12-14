@@ -1,4 +1,4 @@
-import { wings, flight, gallery, supports, passages } from './court-plan.js'
+import { wings, flight, gallery, supports, passages, entryBay, mouth, halfWidth } from './court-plan.js'
 import { corner } from './approach-plan.js'
 import {
   PI,
@@ -207,6 +207,8 @@ function bay(b, level, i) {
         ])
       }
     }
+    // The gate passage supplies the vault through to this arch.
+    if (!level && b === entryBay) return
     if (!through) {
       box(
         level ? 'brick' : 'rubble',
@@ -302,32 +304,33 @@ function makeGallery(wing) {
     bays.forEach((b, i) => bay(b, level, i))
     const f = low + step * level
     at(0, f, 0, 0, () => piers(wing, level))
-    box('blocks', 0, f - 0.17, -1.7, w, 0.32, 4.18, 0.89, 0.98)
+    // Interrupt the raised floor, plinth and fascia at the gate passage.
+    const gap = !level && bays[0] === entryBay ? entryBay.span - gallery.pier / 2 : 0
+    const run = w - gap
+    box('blocks', gap / 2, f - 0.17, -1.7, run, 0.32, 4.18, 0.89, 0.98)
     // Soft shadows under the ribs are baked into the floor vertices once.
-    grid('tile', Math.ceil(w / 0.255), 14, (u, v) => {
-      const x = (u - 0.5) * w
+    grid('tile', Math.ceil(run / 0.255), 14, (u, v) => {
+      const x = (u - 0.5) * run + gap / 2
       const z = 0.38 - 4.2 * v
       let dist = w
       for (const p of wing.piers) dist = Math.min(dist, abs(x - p))
       const light = clamp((dist - 0.22) / 1.05)
       return [x, f, z, x, -z, 0, 1, 0, (0.58 + light * 1.04) * (1.18 - 0.4 * v)]
     })
-    box('wood', 0, f - 0.04, 0.421, w, 0.085, 0.09, 0.78)
+    box('wood', gap / 2, f - 0.04, 0.421, run, 0.085, 0.09, 0.78)
     if (wing.x === 0) {
       // Corner connections between the long and short wings.
       for (let s of side) {
-        let x = s * (w / 2 + 2)
-        box('blocks', x, f - 0.18, -2.07, 4, 0.34, 4.16)
-        floor('tile', x, f, -2.03, 4, 4.08, 1.12, 0.49)
-        // Identify the open corner in world coordinates: the south gallery's
-        // local X axis points west. All other corners retain both outer walls.
+        // The southwest return follows the side of the vaulted passage.
         const [cx, , cz] = world(s * (w / 2 + gallery.axis), 0, -gallery.axis)
         const gate = level === 0 && abs(cx - corner.x) < 0.01 && abs(cz - corner.z) < 0.01
-        if (!gate) {
-          box('rubble', x, f + step * 0.5, -3.96, 4.09, step, 0.392, 0.86)
-          box('rubble', s * (w / 2 + 3.96), f + step * 0.5, -2, 0.4, step, 4, 0.86)
-        }
-        box('brick', x, f + step - 0.32, -2, 4, 0.6, 4, 0.45)
+        const size = gate ? -mouth.returnX - halfWidth : 4
+        const x = s * (w / 2 + size / 2)
+        box('blocks', x, f - 0.18, -2.07, size, 0.34, 4.16)
+        floor('tile', x, f, -2.03, size, 4.08, 1.12, 0.49)
+        box('rubble', x, f + step * 0.5, -3.96, size + 0.09, step, 0.392, 0.86)
+        box('rubble', s * (w / 2 + size - 0.04), f + step * 0.5, -2, 0.4, step, 4, 0.86)
+        box('brick', x, f + step - 0.32, -2, size, 0.6, 4, 0.45)
         if (!gate) {
           door(x, f, -3.74, 1.06, 2.13)
           if (level) lamp(x + 1.14, f + 1.84, -3.4, 0.81, 1.67, true)

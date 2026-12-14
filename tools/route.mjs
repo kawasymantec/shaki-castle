@@ -27,7 +27,7 @@ export function routeSheet() {
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" viewBox="0 0 1080 1500" width="1080" height="1500" role="img" aria-labelledby="title desc">
   <title id="title">シャキ城　村から地下牢までの推定経路</title>
-  <desc id="desc">左下の坂を上って南西の大門を通り、ドーム天井の広間で水盤を回って一階の回廊へ。中庭を左手に見ながら南、東、北の回廊を通って階段へ。階段下の通路の右手に牢屋の扉があります。</desc>
+  <desc id="desc">左下の坂を上って南西の大門を通り、ドーム天井の広間で水盤を回り、木の天井の下を進みます。吊り灯の先で右の一段を上がり、一階の回廊へ。中庭を左手に見ながら南、東、北の回廊を通って階段へ。階段下の通路の右手に牢屋の扉があります。</desc>
   <defs>
     <radialGradient id="bg" cx=".48" cy=".41" r=".68"><stop stop-color="#353329"/><stop offset="1" stop-color="#141610"/></radialGradient>
     <pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse" x="36" y="20">
@@ -64,11 +64,11 @@ export function routeSheet() {
       '椅子が見えます。',
     ])}
     ${caption(80, 540, '02', '一階の回廊', [
-      '大門の間を抜け、アーチの先を右へ。',
+      '吊り灯の先、右の一段を上がります。',
       '中庭を左手に南側の回廊を進み、',
       '南東と北東の角で左に曲がります。',
     ])}
-    ${leader([-9, 20], 393, 812, '南側の石の回廊', 'end')}
+    ${leader(worldPoint(0.76, 16.5), 387, 812, '中庭へのアーチ', 'end')}
     ${leader(worldPoint(basin.x, basin.z), 645, 978, '八角形の大門の間')}
     ${leader(worldPoint(wicket.x, wicket.z), 290, 938, 'くぐり戸', 'end')}
     ${leader(worldPoint(well.x, well.z), 461, 1181, '石造りの井戸')}

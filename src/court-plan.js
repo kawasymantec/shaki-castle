@@ -38,6 +38,18 @@ export const wings = [
   facade('west', -halfWidth, 0, Math.PI / 2, halfLength, [39, 18, 34, 36, 36, 36, 36, 36, 33, 39]),
 ]
 
+// The southmost opening of the west elevation carries the gate passage
+// right through to the paving. The transverse ribs lead up to both walks.
+export const entryBay = wings.find((wing) => wing.name === 'west').bays[0]
+export const mouth = {
+  north: halfLength - entryBay.span + gallery.pier / 2,
+  south: halfLength - gallery.pier / 2,
+  center: -entryBay.center,
+  front: -halfWidth - gallery.depth / 2,
+  back: -halfWidth - gallery.wall,
+  returnX: -halfWidth - 3.02,
+}
+
 // The map, the mesh and walking collisions use the same inner edges.
 // Depth increases from the courtyard toward the rooms.
 export function supports(wing, level) {
@@ -47,7 +59,8 @@ export function supports(wing, level) {
   const add = (x, width, near, far, kind) => parts.push({ x, width, near, far, kind })
   for (const x of wing.piers) {
     add(x, pier, -depth / 2, axis - r, 'front')
-    add(x, pier, axis + r, wall, 'back')
+    const besideGate = !level && wing.bays[0] === entryBay && x === wing.piers[0]
+    add(x, pier, axis + r, besideGate ? -mouth.returnX - halfWidth : wall, 'back')
   }
   if (!level)
     for (const bay of wing.bays) {

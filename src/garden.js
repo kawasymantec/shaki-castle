@@ -1,4 +1,4 @@
-import { halfWidth, halfLength, lawn, insetAt, pool, lights, trees } from './court-plan.js'
+import { halfWidth, halfLength, lawn, insetAt, pool, lights, trees, mouth } from './court-plan.js'
 import { localPoint } from './approach-plan.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
@@ -299,7 +299,9 @@ export function ground(compact) {
     for (const [x, z] of lights) streetLight(s * x, 0, z)
     // Shallow stone steps in front of the ground-floor arcades.
     box('blocks', 0, 0.079, s * (halfLength - 0.52), halfWidth * 2, 0.165, 0.29)
-    box('blocks', s * (halfWidth - 0.52), 0.079, 0, 0.29, 0.165, halfLength * 2 - 1.33)
+    const endZ = s < 0 ? mouth.north : halfLength - 0.665
+    const startZ = -halfLength + 0.665
+    box('blocks', s * (halfWidth - 0.52), 0.079, (endZ + startZ) / 2, 0.29, 0.165, endZ - startZ)
   }
   for (const [x, z] of trees) {
     post('blocks', x, 0, z, 0.674, 0.13, 0.681, 12)

@@ -1,5 +1,8 @@
 import {
   approachWalkable,
+  clearsWalls,
+  inPassage,
+  passageY,
   outsideY,
   path,
   wicket,
@@ -16,6 +19,7 @@ import { clamp, min, max, abs, PI, cos, sin } from './build.js'
 import { low, high } from './court.js'
 import {
   wings,
+  mouth,
   supports,
   halfWidth,
   halfLength,
@@ -32,8 +36,16 @@ function approachPlace(id, title, coords, yaw, pitch, level = 3) {
   const [x, z] = coords
   return { id, level, title, x, z, yaw: yaw - corner.angle, pitch }
 }
-// A second view at the same stop. Keep one marker on the floor plan.
+// Two close-up views share the gate marker on the floor plan.
 export const domeView = approachPlace('dome', 'ドーム天井', worldPoint(0, hall.z + 2.67), 0, 0.826, 1)
+export const passageView = approachPlace(
+  'passage',
+  '中庭へのアーチ',
+  worldPoint(-0.39, hallExit + 1.44),
+  0.138,
+  -0.011,
+  1,
+)
 export const places = [
   approachPlace('entrance', '城門前', path[1], 0, 0.16),
   approachPlace('village', 'オルコ村の坂道', path[0], 0, 0.093),
@@ -119,7 +131,18 @@ function stairs(x, z) {
   return abs(x - flight.x) < flight.half + 0.21 && z >= flight.top && z <= flight.foot
 }
 function floorHeight(x, z) {
-  if (z > corner.z) return outsideY(localPoint(x, z)[1])
+  if (x < -halfWidth + 0.74 || z > corner.z) {
+    const [, depth] = localPoint(x, z)
+    if (depth >= hallExit) return outsideY(depth)
+    if (x < mouth.returnX && inPassage(x, z)) return passageY(depth)
+    if (x >= mouth.returnX && x < -halfWidth + 0.74 && z >= mouth.north && z <= mouth.south) {
+      // The flagstones sit flush with the garden. Only a turn into a
+      // transverse arch takes the walker up onto a gallery.
+      const toStep = min(z - mouth.north, mouth.south - z)
+      const across = clamp((-halfWidth + 0.74 - x) / 0.52)
+      return across * (0.014 + (low - 0.014) * clamp(1 - toStep / 0.36))
+    }
+  }
   if (z < -21.94) return low - clamp((-z - 22.07) / 7.75) * 4.35
   if (stairs(x, z)) return high * clamp((flight.foot - z) / (flight.foot - flight.top))
   const a = abs(x),
@@ -161,8 +184,11 @@ function test(x, z, current) {
     if (current > 1 || (z > -29.9 ? a > 1.109 : !roomAt(x, z) || hitsDoor(x, z))) return
   } else {
     const [u, v] = localPoint(x, z)
-    if (v > corner.join && current < 1) {
+    if (current < 1 && v >= hallExit) {
       if (!approachWalkable(u, v)) return
+    } else if (current < 1 && x < mouth.returnX + 0.46) {
+      if (!clearsWalls(x, z)) return
+      if (!inPassage(x, z) && (z > mouth.south || a > halfWidth + 3.23)) return
     } else if (a > halfWidth + 3.23 || z > halfLength + 3.25) return
   }
   let y = floorHeight(x, z)
@@ -219,8 +245,8 @@ export function placeName() {
   if (v > stepEnd) return '城門前'
   if (v > 30.12) return '門前の石段'
   if (v > 29.35) return 'くぐり戸'
-  if (v > hallExit) return '大門の間'
-  if (v > 18.2 && y < 1) return '中庭へのアーチ'
+  if (v > hallExit + 1.55 || (v > hallExit && abs(u) > 1.56)) return '大門の間'
+  if (y < 1 && x < -halfWidth && (v > hallExit || inPassage(x, z))) return '中庭へのアーチ'
   if (stairs(x, z)) return '中庭の石階段'
   if (y > 3) return z < -18.2 && abs(x) < halfWidth ? '北のバルコニー' : '二階の回廊'
   if (abs(x) > halfWidth - 0.36 || abs(z) > halfLength - 0.46) return '石の回廊'

@@ -8,6 +8,7 @@ import {
   byDoor,
   teleport,
   domeView,
+  passageView,
   places,
   currentLevel,
   placeName,
@@ -27,6 +28,9 @@ import {
   basin,
   hall as vestibule,
   hallSides,
+  hallExit,
+  vestibulePath,
+  passage,
   octagon,
   approachWalkable,
   forecourt,
@@ -43,6 +47,7 @@ import {
   supports,
   galleryX,
   galleryZ,
+  mouth,
   flight,
   lawn,
   palms,
@@ -169,15 +174,47 @@ teleport(domeView)
 assert.equal(placeName(), '大門の間')
 assert.ok(p.pitch > Math.PI / 4 && approachWalkable(...localPoint(p.x, p.z)))
 console.log('Octagonal gallery, six thresholds and upward view passed.')
-// Both sides of the basin and both galleries open onto the same corner.
+// The path slopes down under the wood ceiling. Crossing directly into
+// the court stays at grade. Only the two galleries are a step above it.
+teleport(passageView)
+assert.equal(placeName(), '中庭へのアーチ')
+walkTo(...worldPoint(0.12, hallExit - 0.59))
+const mid = worldPoint(0.25, (hallExit + passage.archDepth) / 2)
+walkTo(...mid)
+assert.ok(p.floor > 0 && p.floor < low)
+walkTo(...worldPoint(...vestibulePath.at(-1)))
+walkTo(-galleryX, mouth.center)
+const levelFloor = p.floor
+assert.ok(levelFloor < 0.02)
+for (const x of [-halfWidth - 0.15, -halfWidth, -halfWidth + 0.18, -halfWidth + 1.36]) {
+  walkTo(x, mouth.center)
+  assert.ok(p.floor <= levelFloor + 0.001, 'no raised plinth across exit')
+}
+assert.equal(placeName(), '中庭')
+walkTo(-galleryX, mouth.center)
+for (const z of [mouth.north - 0.75, mouth.south + 0.75]) {
+  walkTo(-galleryX, z)
+  equal(p.floor, low)
+  walkTo(-galleryX, mouth.center)
+  equal(p.floor, levelFloor)
+}
+for (const side of [-1, 1]) {
+  teleport(passageView)
+  walkTo(...mid)
+  const [u] = pushAt(side * 3, (hallExit + passage.archDepth) / 2)
+  assert.ok(side * u > 1 && side * u < 1.98, 'stair recesses remain outside the walk')
+}
+// Both sides of the basin and both galleries open onto the same arch.
 go('gate')
 for (const [x, z] of [
   [1.78, 28.3],
   [1.78, basin.z - 0.95],
   [0, basin.z - 2.93],
-  [0, corner.join],
+  [0.12, hallExit - 0.59],
+  vestibulePath.at(-1),
 ])
   walkTo(...worldPoint(x, z))
+walkTo(-galleryX, mouth.center)
 walkTo(-galleryX, -galleryZ)
 walkTo(-galleryX, galleryZ)
 walkTo(galleryX, galleryZ)

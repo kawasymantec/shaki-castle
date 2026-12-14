@@ -1,25 +1,27 @@
-import { galleryX, galleryZ, gallery } from './court-plan.js'
+import { galleryX, galleryZ, gallery, mouth } from './court-plan.js'
 import { door } from './cellar-plan.js'
 
 // +X is east and -Z north in the viewer. The long axis of the courtyard
 // stays fixed. Turning UNESCO nomination 1549, fig. 2.11, clockwise to fit
 // that axis puts the chamfered main entrance at the southwest junction.
-// Shift only the point where the route turns, keeping the street and the
-// vestibule fixed in world space as the gallery centreline is refined.
+// The walk turns into the south gallery after crossing the west gallery.
+// Move the whole approach along the chamfer to meet that first opening.
 const junction = 17 + Math.SQRT2 * (gallery.axis - 2)
 export const corner = { x: -galleryX, z: galleryZ, angle: -Math.PI / 4, join: junction }
 const c = Math.cos(corner.angle),
   s = Math.sin(corner.angle)
+const shift = 4.83
+export const gateAxis = { x: corner.x - c * shift, z: corner.z + s * shift }
 
 // The street, steps, wicket and entrance hall share a single rigid transform.
 // Local +X is still on the right when walking in from the village.
 export function worldPoint(u, v) {
   const depth = v - corner.join
-  return [corner.x + c * u + s * depth, corner.z - s * u + c * depth]
+  return [gateAxis.x + c * u + s * depth, gateAxis.z - s * u + c * depth]
 }
 export function localPoint(x, z) {
-  const dx = x - corner.x,
-    dz = z - corner.z
+  const dx = x - gateAxis.x,
+    dz = z - gateAxis.z
   return [c * dx - s * dz, corner.join + s * dx + c * dz]
 }
 export function inGateFrame(at, fn) {
@@ -34,6 +36,54 @@ export const hall = { z: 24.97, apothem: 4.28, stairDepth: 0.59, stairWidth: 1.1
 export const hallExit = hall.z - hall.apothem
 export const hallEntry = hall.z + hall.apothem
 export const basin = { x: 0, z: hall.z, r: 1.09 }
+// Two successive thresholds. The first is under the timber gallery. The
+// second is the diagonal brick arch just past the small stair on the left.
+const jamb = hall.apothem * Math.tan(Math.PI / 8)
+const farRight = [mouth.returnX, mouth.south]
+const [archX, archDepth] = localPoint(...farRight)
+export const passage = {
+  startLeft: worldPoint(-jamb, hallExit),
+  startRight: worldPoint(jamb, hallExit),
+  bend: worldPoint(-jamb, hallExit - 2.72),
+  archLeft: worldPoint(archX - 3.08, archDepth),
+  archRight: farRight,
+  archDepth,
+  rearLeft: [mouth.back, mouth.north],
+  frontLeft: [mouth.front, mouth.north],
+  frontRight: [mouth.front, mouth.south],
+}
+const { startLeft, startRight, bend, archLeft, archRight, rearLeft, frontLeft, frontRight } = passage
+export const passagePlan = [startLeft, bend, archLeft, rearLeft, frontLeft, frontRight, archRight, startRight]
+// Keep the entrance and garden ends open. The two side arches into the
+// raised galleries are handled by the same piers as the other bays.
+// Wall endpoints, opening width and fractional centre along the wall.
+export const recesses = [
+  [startLeft, bend, 1.22, 0.57],
+  [bend, archLeft, 1.14, 0.55],
+  [archRight, startRight, 1.38, 0.53],
+]
+const sides = [...recesses, [archLeft, rearLeft]]
+export function inPassage(x, z) {
+  let inside = false
+  for (let i = 0; i < passagePlan.length; i++) {
+    const [ax, az] = passagePlan[i],
+      [bx, bz] = passagePlan[(i + 1) % passagePlan.length]
+    if (az > z !== bz > z && x < ax + ((z - az) * (bx - ax)) / (bz - az)) inside = !inside
+  }
+  return inside
+}
+export function clearsWalls(x, z) {
+  for (const [[ax, az], [bx, bz]] of sides) {
+    const dx = bx - ax,
+      dz = bz - az
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+    if ((x - ax - t * dx) ** 2 + (z - az - t * dz) ** 2 < 0.23 ** 2) return false
+  }
+  return true
+}
+export function passageY(depth) {
+  return 0.014 + 0.346 * Math.min(1, Math.max(0, (depth - archDepth) / (hallExit - archDepth)))
+}
 export const hallSides = Array.from({ length: 8 }, (_, i) => {
   const angle = (-i * Math.PI) / 4
   return { angle, nx: Math.sin(angle), nz: Math.cos(angle), shop: i % 4 !== 0 }
@@ -53,8 +103,7 @@ export function outsideY(z) {
 }
 export function approachWalkable(x, z) {
   const a = Math.abs(x)
-  if (z < 18.6) return a < 2.36 - (z - 17) * 0.71
-  if (z < hallExit + 0.24) return a < 1.22
+  if (z < hallExit + 0.24) return a < jamb - 0.24
   if (z < hallEntry - 0.24) {
     if (Math.hypot(x - basin.x, z - basin.z) <= basin.r + 0.24) return false
     if (x < -1.2 && x > -1.82 && z > wicket.z - wicket.width - 0.25) return false
@@ -88,11 +137,14 @@ export const vestibulePath = [
   [-1.79, basin.z + 1.37],
   [-1.79, basin.z - 0.97],
   [0, basin.z - 2.95],
-  [0, hallExit - 0.59],
-  [0, corner.join],
+  [0.12, hallExit - 0.59],
+  [archX - 1.54, archDepth],
 ]
 // Follow the south, east and north sides to keep the courtyard on the left.
 export const courtPath = [
+  [mouth.back + 0.78, mouth.center],
+  [-galleryX, mouth.center],
+  [corner.x, corner.z],
   [galleryX, corner.z],
   [galleryX, -galleryZ],
   [0, -galleryZ],
