@@ -8,6 +8,8 @@
 
 [![夕暮れの中庭と石の回廊](./courtyard.jpg)](https://kawasymantec.github.io/shaki-castle/#garden)
 
+[南側回廊の監視室の前から歩く](https://kawasymantec.github.io/shaki-castle/#watchdoor)　·　[室内を見渡す](https://kawasymantec.github.io/shaki-castle/#watch)　·　[モニターを見る](https://kawasymantec.github.io/shaki-castle/#monitor)
+
 ## 遊び方
 
 WebGL 2 対応のブラウザーで開いてください。スマートフォンは横向きにすると回廊を広く見渡せます。
@@ -103,6 +105,25 @@ WebGL 2 対応のブラウザーで開いてください。スマートフォン
 
 **推定した点**　公式写真では、こちらに向かって走る人物の左手側から光が入っています。そこで中庭を左手に見る回廊を案内経路に選びました。門から地下階段までの曲がり方を連続して確認できる資料は見つかっていません。[撮影地紹介](https://www.instagram.com/p/DemEtg-Cfrb/)によると地下牢は緑山スタジオです。井戸から門までの距離や、回廊から地下階段、地下牢へ続く経路は散策用の設定です。実在の建物の案内には使えません。
 
+### 南側回廊の監視室
+
+大門の間から中庭へ抜け、右の一段を上がって南側回廊を東へ進みます。右手にある一番手前の木の扉が「S 01」です。近くで E キーか画面の「監視室の扉を開ける」を押し、前に進むと入れます。室内から開閉するときは扉から少し離れて扉の方を向いてください。一階の見取り図では扉の前と机の前を選べます。
+
+木の机が三方の壁に沿ってコの字に続きます。入口から見た配置は次のとおりです。
+
+- [右の机](https://kawasymantec.github.io/shaki-castle/#monitor)にディスプレイを上下4台ずつ並べました。左右端の列は上下とも約17度ずつ内向きです。
+- [正面の机](https://kawasymantec.github.io/shaki-castle/#mixer)にはミキサーと無線機があります。
+- [左の机](https://kawasymantec.github.io/shaki-castle/#tea)には黄色いやかんがあり、隣の金属のお盆にグラスが2つ載っています。
+
+この配置はご指定に沿ったものです。家具の寸法、機材の形、各画面の視点はウォークスルー用に創作しました。機材は観賞用です。
+
+| 段 | 左端 | 左中央 | 右中央 | 右端 |
+| --- | --- | --- | --- | --- |
+| 上 | 村の坂道 | 城門前 | 中庭 | 北側の石階段 |
+| 下 | 大門の間 | 回廊 | 地下通路 | 地下牢 |
+
+各画面はこの3Dモデルを事前に撮影した[固定画像](public/art/monitors.webp)です。8画面を一つのメッシュにまとめ、すべて同じ画像を参照します。散策中に監視用のカメラは動作しません。壁時計の針は城内の時刻に合わせて動きます。
+
 ### 地下牢の推定図
 
 [地下の平面図（SVG）](./docs/cellar.svg) は、3Dの壁、格子、通路と同じ座標から生成しています。破線はこの作品で階段から奥の部屋へ向かう道順です。以下に第20話の内容を含みます。
@@ -140,6 +161,8 @@ npm run offline
 - 入口の配置と経路は src/approach-plan.js、大門の間と中庭を結ぶ通路は src/passage.js、村と外壁は src/approach.js にあります。自動歩行と見取り図は同じ経路を使います。src/approach-art.js の図を tools/route.mjs でも使い、全体の経路図を route.svg に出力します。
 - 地下の配置は src/cellar-plan.js、立体は src/cells.js、見取り図は src/cellar-art.js から生成します。通常のビルドで tools/plan.mjs の印刷用レイアウトも cellar.svg に出力します。
 - 質感のデータは public/art に加工済みの状態で含まれています。tools/textures.sh は原素材から再加工する際の参考スクリプトです。通常のビルドで実行する必要はありません。
+
+モデルを変更して監視室の画像を撮り直す場合は、Chromium を用意して `node tools/monitor-views.mjs` を実行します。撮影位置と向きは [tools/monitor-views.mjs](tools/monitor-views.mjs) にあります。既存の画像を使う場合、この手順は不要です。
 
 ## GitHub Pages への反映
 

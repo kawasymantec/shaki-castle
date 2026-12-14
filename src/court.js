@@ -1,5 +1,6 @@
 import { wings, flight, gallery, supports, passages, entryBay, mouth, halfWidth } from './court-plan.js'
 import { corner } from './approach-plan.js'
+import { watchBay, room } from './watch-plan.js'
 import {
   PI,
   TAU,
@@ -209,7 +210,17 @@ function bay(b, level, i) {
     }
     // The gate passage supplies the vault through to this arch.
     if (!level && b === entryBay) return
-    if (!through) {
+    if (!level && b === watchBay) {
+      const { opening: w, height: h } = room
+      for (const s of side) {
+        box('rubble', (s * (span + w)) / 4, step / 2, -wall - 0.17, (span - w) / 2, step, 0.34, 1.19, 0.65)
+        box('wood', (s * (w + 0.09)) / 2, h / 2, -wall - 0.13, 0.12, h + 0.1, 0.49)
+      }
+      box('rubble', 0, (h + step) / 2, -wall - 0.17, w, step - h, 0.34, 1.19, 0.65)
+      box('wood', 0, h + 0.05, -wall - 0.13, w + 0.25, 0.128, 0.49)
+      box('blocks', 0, 0.018, -wall - 0.11, w + 0.23, 0.05, 0.61)
+      windowAt(-1.04, 1.34, -wall + 0.02)
+    } else if (!through) {
       box(
         level ? 'brick' : 'rubble',
         0,

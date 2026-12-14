@@ -10,6 +10,8 @@ import {
   teleport,
   domeView,
   passageView,
+  watchEntrance,
+  watchViews,
   places,
   currentLevel,
   placeName,
@@ -56,6 +58,17 @@ import {
 } from '../src/court-plan.js'
 import { cells, route, chair, roomAt, hall, door, desk, seat, openDoor } from '../src/cellar-plan.js'
 import { jailY } from '../src/cells.js'
+import {
+  room as watch,
+  watchBay,
+  watchDoor,
+  advanceWatchDoor,
+  byWatchDoor,
+  toggleWatchDoor,
+  frontDesk as watchDesk,
+  teaDesk,
+  videoDesk,
+} from '../src/watch-plan.js'
 
 function equal(a, b) {
   assert.ok(Math.abs(a - b) < 0.0001, a + ' does not match ' + b)
@@ -72,7 +85,7 @@ assert.equal(bob(0, 0.06), 0)
 assert.equal(bob(0, 1), 0)
 equal(bob(quarter, 0.05), 0.011)
 assert.equal(bob(0, 0.01, true), 0)
-for (const x of places) {
+for (const x of [...places, ...watchViews, watchEntrance]) {
   teleport(x)
   assert.equal(currentLevel(), x.level)
   move(0.01, 0)
@@ -217,6 +230,64 @@ for (const side of [-1, 1]) {
   const [u] = pushAt(side * 3, (hallExit + passage.archDepth) / 2)
   assert.ok(side * u > 1 && side * u < 1.98, 'stair recesses remain outside the walk')
 }
+// The first southern room reached from the west passage is a real
+// walkable doorway. Walking straight through the furniture must fail.
+assert.equal(watchBay, wings.find((w) => w.name === 'south').bays.at(-1))
+equal(watch.x, -halfWidth + watchBay.span / 2)
+teleport(passageView)
+walkTo(...mid)
+walkTo(...worldPoint(...vestibulePath.at(-1)))
+walkTo(-galleryX, mouth.center)
+walkTo(-galleryX, galleryZ)
+walkTo(watch.x, galleryZ)
+p.yaw = Math.PI
+assert.ok(byWatchDoor(p) && !byDoor())
+move(0, 8)
+assert.ok(p.z < watch.front && byWatchDoor(p))
+assert.ok(toggleWatchDoor(p))
+advanceWatchDoor(0.3)
+assert.ok(!toggleWatchDoor(p))
+move(0, 8)
+assert.ok(p.z < watch.front)
+advanceWatchDoor(1)
+assert.equal(watchDoor.progress, 1)
+walkTo(watch.x, watch.front + 1.68)
+move(-3, 0)
+equal(currentLevel(), 1)
+const right = watch.x - videoDesk.u + videoDesk.w / 2 + 0.23
+assert.ok(p.x >= right && p.x < right + 0.061)
+move(5, 0)
+const left = watch.x - teaDesk.u - teaDesk.w / 2 - 0.23
+assert.ok(p.x <= left && p.x > left - 0.061)
+walkTo(watch.x + 0.36, watch.front + 1.68)
+move(0, 8)
+const limit = watch.front + watchDesk.d - watchDesk.depth / 2 - 0.23
+assert.ok(p.z <= limit && p.z > limit - 0.061)
+assert.equal(placeName(), '監視室')
+assert.equal(currentLevel(), 1)
+walkTo(watch.x, watch.front + 1.75)
+p.yaw = 0
+assert.ok(toggleWatchDoor(p))
+advanceWatchDoor(1)
+move(0, -5)
+assert.ok(p.z > watch.front)
+assert.equal(toggleWatchDoor(p), false)
+walkTo(watch.x, watch.front + 1.75)
+assert.ok(toggleWatchDoor(p))
+advanceWatchDoor(1)
+walkTo(watch.x, galleryZ)
+walkTo(watch.x + 0.89, galleryZ)
+move(0, 7)
+assert.ok(p.z < watch.front - 0.34, 'no entering through stone')
+teleport({ ...watchEntrance, level: 2 })
+assert.ok(!byWatchDoor(p))
+move(0, 9)
+assert.ok(p.z < watch.front - 0.34)
+go('monitor')
+assert.ok(watchDoor.open && !doorState.open)
+walkTo(watch.x, p.z)
+walkTo(watch.x, galleryZ)
+console.log('West room on south arcade, both sides of the door, desk and upper wall passed.')
 // Both sides of the basin and both galleries open onto the same arch.
 go('gate')
 for (const [x, z] of [

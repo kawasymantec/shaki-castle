@@ -17,6 +17,7 @@ import {
 import { barriers, roomAt, door, openDoor } from './cellar-plan.js'
 import { clamp, min, max, abs, PI, cos, sin } from './build.js'
 import { low, high } from './court.js'
+import { room as watch, videoDesk, watchDoor, watchWalkable, insideWatch } from './watch-plan.js'
 import {
   wings,
   mouth,
@@ -46,6 +47,36 @@ export const passageView = approachPlace(
   -0.011,
   1,
 )
+export const watchEntrance = {
+  id: 'watchdoor',
+  level: 1,
+  title: '監視室の前',
+  x: watch.x,
+  z: watch.front - 2.79,
+  yaw: PI,
+  pitch: -0.16,
+}
+export const watchViews = [
+  { id: 'watch', level: 1, title: '監視室の入口', x: watch.x, z: watch.front + 0.36, yaw: PI, pitch: -0.177 },
+  {
+    id: 'mixer',
+    level: 1,
+    title: 'ミキサーと無線機',
+    x: watch.x + 0.12,
+    z: watch.front + 2.43,
+    yaw: PI - 0.088,
+    pitch: -0.36,
+  },
+  {
+    id: 'tea',
+    level: 1,
+    title: 'やかんとグラス',
+    x: watch.x + 0.34,
+    z: watch.front + 2.54,
+    yaw: PI / 2,
+    pitch: -0.56,
+  },
+]
 export const places = [
   approachPlace('entrance', '城門前', path[1], 0, 0.16),
   approachPlace('village', 'オルコ村の坂道', path[0], 0, 0.093),
@@ -55,6 +86,15 @@ export const places = [
   { id: 'arch', level: 1, title: '石の回廊', x: galleryX, z: 17.49, yaw: 0, pitch: -0.093 },
   approachPlace('gate', '大門の間', worldPoint(-0.42, 28.94), 0.066, 0.11, 1),
   { id: 'stairs', level: 1, title: '地下への階段', x: 0, z: -18.9, yaw: 0, pitch: -0.29 },
+  {
+    id: 'monitor',
+    level: 1,
+    title: '監視室',
+    x: watch.x + 0.68,
+    z: watch.front + videoDesk.d,
+    yaw: -PI / 2,
+    pitch: -0.2,
+  },
   { id: 'view', level: 2, title: '二階の回廊', x: -galleryX, z: 17.43, yaw: 0, pitch: -0.107 },
   { id: 'north', level: 2, title: '北のバルコニー', x: -8.25, z: -18.48, yaw: PI - 0.446, pitch: -0.246 },
   { id: 'corridor', level: 0, title: '地下通路', x: 0, z: -30.85, yaw: 0.035, pitch: -0.04 },
@@ -180,6 +220,8 @@ function blocked(parts, x, z) {
 function test(x, z, current) {
   const a = abs(x),
     b = abs(z)
+  if (current < 1 && z > halfLength + 3.25 && abs(x - watch.x) < watch.half)
+    return watchWalkable(x, z) ? low : undefined
   if (z < -21.25) {
     if (current > 1 || (z > -29.9 ? a > 1.109 : !roomAt(x, z) || hitsDoor(x, z))) return
   } else {
@@ -220,6 +262,8 @@ export function teleport(place) {
   doorState.progress = Number(doorState.open)
   Object.assign(player, place)
   player.floor = place.level === 2 ? high : floorHeight(place.x, place.z)
+  watchDoor.open = insideWatch(player)
+  watchDoor.progress = Number(watchDoor.open)
 }
 // Advance the step only by distance actually covered after collisions.
 // Fade the last offset to zero without continuing to step in place.
@@ -254,6 +298,7 @@ export function move(dx, dz) {
 }
 export function placeName() {
   const { x, z, floor: y } = player
+  if (insideWatch(player)) return '監視室'
   if (z < -29.56) return roomAt(x, z)?.title ?? '地下通路'
   if (z < -21.42 || (z < -18.7 && abs(x) < 1.17 && y < 2)) return '地下への階段'
   const [u, v] = localPoint(x, z)

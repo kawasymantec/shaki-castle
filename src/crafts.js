@@ -3,7 +3,7 @@ import { sin, cos, TAU, PI, rand, grid, at, post, surface, mats, box } from './b
 import { wings } from './court-plan.js'
 import { high, low } from './court.js'
 
-function canvasMap(w, h, draw) {
+export function canvasMap(w, h, draw) {
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
@@ -238,7 +238,7 @@ export function crafts() {
     [4, -21.2],
     [-8, -21.12],
     [7.96, 21.2],
-    [-8.9, 21.1],
+    [-6.36, 21.1],
   ]) {
     urn(x + 1.13, low, z, 1.05)
     urn(x + 0.67, low, z - 0.14, 0.69)

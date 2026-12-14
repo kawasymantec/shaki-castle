@@ -2,9 +2,20 @@ import { cellarSheet } from './tools/plan.mjs'
 import { routeSheet } from './tools/route.mjs'
 
 const plans = { 'cellar.svg': cellarSheet, 'route.svg': routeSheet }
-export default {
+export default ({ mode }) => ({
   base: './',
-  build: { target: 'esnext', chunkSizeWarningLimit: 600 },
+  // Allow the large Three.js library to stay cached across room edits.
+  // The standalone HTML packer needs a single JS entry with no imports.
+  build: {
+    target: 'esnext',
+    chunkSizeWarningLimit: mode === 'offline' ? 650 : 600,
+    rollupOptions: {
+      output:
+        mode === 'offline'
+          ? { inlineDynamicImports: true }
+          : { manualChunks: (id) => (id.includes('/node_modules/three/') ? 'three' : undefined) },
+    },
+  },
   server: { allowedHosts: ['.preview.chatgpt.site'] },
   plugins: [
     {
@@ -22,4 +33,4 @@ export default {
       },
     },
   ],
-}
+})

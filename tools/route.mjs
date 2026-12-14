@@ -1,3 +1,4 @@
+import { room as watch } from '../src/watch-plan.js'
 import { pool } from '../src/court-plan.js'
 import { overviewMarkup } from '../src/approach-art.js'
 import { basin, path, well, wicket, worldPoint } from '../src/approach-plan.js'
@@ -69,7 +70,8 @@ export function routeSheet() {
       '南東と北東の角で左に曲がります。',
     ])}
     ${leader(worldPoint(0.76, 16.5), 387, 812, '中庭へのアーチ', 'end')}
-    ${leader(worldPoint(basin.x, basin.z), 645, 978, '八角形の大門の間')}
+    ${leader([watch.x, watch.front + 2], 885, 945, '監視室')}
+    ${leader(worldPoint(basin.x, basin.z), 645, 1004, '八角形の大門の間')}
     ${leader(worldPoint(wicket.x, wicket.z), 290, 938, 'くぐり戸', 'end')}
     ${leader(worldPoint(well.x, well.z), 461, 1181, '石造りの井戸')}
     ${caption(645, 1106, '01', '南西の大門', [

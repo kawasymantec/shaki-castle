@@ -11,6 +11,7 @@ import {
   at,
   scene,
   loadMaterials,
+  texture,
   finish,
   time,
   setDetail,
@@ -26,6 +27,8 @@ import { buildPassage } from './passage.js'
 import { gatehouse } from './vestibule.js'
 import { architecture } from './court.js'
 import { ground } from './garden.js'
+import { watchRoom } from './watch-room.js'
+import { advanceWatchDoor, room as watchPlan } from './watch-plan.js'
 import { sky, light, halos } from './light.js'
 import { initUI, advance, updateHud, state } from './ui.js'
 import { move, player as p, advanceDoor, doorState, tour, advanceTour, createWalkBob } from './navigation.js'
@@ -74,7 +77,14 @@ function lens(depth) {
   const wide =
     T.MathUtils.smoothstep(depth, hallExit - 0.86, hallExit + 1.46) *
     (1 - T.MathUtils.smoothstep(depth, hallEntry - 0.46, hallEntry + 1.56))
-  const fov = T.MathUtils.lerp(normalFov, 78 + 11 * T.MathUtils.smoothstep(p.pitch, 0.35, 0.83), wide)
+  const doorway =
+    Math.abs(p.x - watchPlan.x) < watchPlan.half && p.floor < 1
+      ? T.MathUtils.smoothstep(p.z, watchPlan.front - 0.76, watchPlan.front + 0.1)
+      : 0
+  const portrait = T.MathUtils.clamp((2 * Math.atan(0.69 / camera.aspect) * 180) / Math.PI, normalFov, 113)
+  const fov =
+    T.MathUtils.lerp(normalFov, 78 + 11 * T.MathUtils.smoothstep(p.pitch, 0.35, 0.83), wide) +
+    (Math.max(portrait, 72) - normalFov) * doorway
   if (camera.fov !== fov) {
     camera.fov = fov
     camera.updateProjectionMatrix()
@@ -94,8 +104,9 @@ function resolution({ pixels, maxRatio }) {
     h = Math.max(1, Math.floor(innerHeight * ratio))
   if (w !== renderer.domElement.width || h !== renderer.domElement.height) renderer.setSize(w, h, false)
 }
+let stills
 try {
-  await Promise.all([loadMaterials(compact), sky(renderer, compact)])
+  ;[stills] = await Promise.all([texture('monitors.webp'), loadMaterials(compact), sky(renderer, compact)])
 } catch (err) {
   showError('素材を読み込めませんでした。再読み込みしてください。')
   throw err
@@ -112,6 +123,7 @@ crafts()
 inGate(() => inGateFrame(at, gateLeaves))
 inApproach(() => inGateFrame(at, approach))
 finish()
+const watch = watchRoom(stills)
 const hinge = new T.Group()
 hinge.position.set(door.x, 0, hingeZ)
 movingPanel.position.copy(hinge.position).negate()
@@ -140,6 +152,7 @@ function frame(now) {
   last = now
   advance(dt)
   if (advanceDoor(dt)) state.moved = true
+  if (advanceWatchDoor(dt)) state.moved = true
   hinge.rotation.y = (-Math.PI / 2) * T.MathUtils.smoothstep(doorState.progress, 0, 1)
   let f = key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown') + state.touchY
   let r = key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft') + state.touchX
@@ -205,7 +218,8 @@ function frame(now) {
     // Layer 1 (the stairwell) stays visible from both sides. The first
     // floor cuts off sightlines from the south half of the courtyard to
     // the bottom arch. The covered rooms never cast shadows above ground.
-    camera.layers.enable(0)
+    camera.layers.set(0)
+    camera.layers.enable(1)
     camera.layers.enable(5)
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
@@ -238,6 +252,7 @@ function frame(now) {
     if (camera.layers.isEnabled(0) && (depth < 29 || (renderer.shadowMap.needsUpdate && !light.outside)))
       camera.layers.enable(4)
     else camera.layers.disable(4)
+    watch.update(camera, frustum, p, state.hour, renderer.shadowMap.needsUpdate)
     prepareView(camera, frustum, renderer.shadowMap.needsUpdate, depth)
     resolution(q)
     draw(q)

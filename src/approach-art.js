@@ -13,6 +13,7 @@ import {
   supports,
 } from './court-plan.js'
 import { planMarkup } from './cellar-art.js'
+import { room as watch, counters } from './watch-plan.js'
 import {
   path,
   well,
@@ -162,6 +163,16 @@ export function galleryMarkup(level, overview = false) {
       rect(-rx - run, z - bridge, 2 * (rx + run), 2 * bridge, '#88785e') +
       rect(-deckX, z - deckZ, 2 * deckX, 2 * deckZ, '#b09a73')
     g += rect(-1.45, -23.45, 2.9, 1.5, '#8a7955') + cornerMarkup()
+    g += rect(watch.x - watch.half, watch.front, 2 * watch.half, watch.depth, '#415654')
+    g += rect(watch.x - watch.opening / 2, watch.front - 0.4, watch.opening, 0.7, '#415654', 'none')
+    for (const desk of counters)
+      g += rect(
+        watch.x - desk.u - desk.w / 2,
+        watch.front + desk.d - desk.depth / 2,
+        desk.w,
+        desk.depth,
+        '#a07953',
+      )
     if (!overview) g += northMark(-22.42, -15.9, 1.39)
   }
   return g

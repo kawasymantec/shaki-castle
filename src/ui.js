@@ -10,11 +10,21 @@ import { well, street, localPoint, corner } from './approach-plan.js'
 import { roomAt, chamber, cells, door } from './cellar-plan.js'
 import { basementView, planMarkup } from './cellar-art.js'
 import {
+  byWatchDoor,
+  toggleWatchDoor,
+  watchDoor,
+  inDoorSwing,
+  videoDesk,
+  room as watchRoom,
+} from './watch-plan.js'
+import {
   tour,
   startTour,
   currentLevel,
   domeView,
   passageView,
+  watchEntrance,
+  watchViews,
   places,
   player,
   placeName,
@@ -86,14 +96,21 @@ export function updateHud() {
     $('#tourBtn span').textContent = tourLabel
     icon('#tourBtn', tour.active ? 'pause' : 'play')
   }
-  const showDoor = !tour.active && byDoor() && doorState.progress === Number(doorState.open)
+  const watch = byWatchDoor(player)
+  const panel = watch ? watchDoor : doorState
+  const showDoor = !tour.active && (watch || byDoor()) && panel.progress === Number(panel.open)
   $('#doorActions').hidden = !showDoor
   if (showDoor) {
     dismiss()
-    $('#peek').hidden = doorState.open || player.x > door.x
+    $('#peek').hidden = watch || doorState.open || player.x > door.x
     const peekLabel = atPeephole() ? '離れる' : '覗く'
     if ($('#peek span').textContent !== peekLabel) $('#peek span').textContent = peekLabel
-    const text = doorState.open ? '扉を閉じる' : '扉を開ける'
+    const blocked = watch && inDoorSwing(player.x, player.z)
+    $('#openDoor').disabled = blocked
+    $('#openDoor kbd').hidden = blocked
+    const text = blocked
+      ? '扉から少し離れてください'
+      : (watch ? '監視室の扉を' : '扉を') + (panel.open ? '閉じる' : '開ける')
     if ($('#openDoor span').textContent !== text) $('#openDoor span').textContent = text
   }
   if (lastYaw === player.yaw) return
@@ -107,8 +124,15 @@ export function updateHud() {
 }
 
 function destination(id) {
+  const view = watchViews.find((d) => d.id === id)
+  if (view) return view
+  if (id === 'watchdoor') return watchEntrance
   if (id === 'passage') return passageView
-  return id === 'dome' ? domeView : places.find((place) => place.id === id)
+  const place = id === 'dome' ? domeView : places.find((place) => place.id === id)
+  if (id !== 'monitor') return place
+  // Step back on portrait displays so both angled columns remain visible.
+  const distance = clamp((2.68 * innerHeight) / innerWidth, 2.11, 2.34)
+  return { ...place, x: watchRoom.x - videoDesk.u + distance, pitch: -Math.atan(0.41 / distance) }
 }
 function floorPlan(level) {
   const overview = level === 4
@@ -186,6 +210,8 @@ function floorPlan(level) {
       (i + 1) +
       '</button>'
     links += '<button ' + attr + active + '><b>0' + (i + 1) + '</b>' + d.title + '</button>'
+    if (d.id === 'monitor')
+      links += '<button data-to="watchdoor"><b aria-hidden="true">→</b>監視室の前</button>'
     if (level === 1 && d.id === 'gate')
       links +=
         '<button data-to="dome"><b aria-hidden="true">↗</b>ドームを見上げる</button><button data-to="passage"><b aria-hidden="true">→</b>中庭へのアーチ</button>'
@@ -291,7 +317,7 @@ export function initUI(setWater) {
     $('#scene').focus()
   }
   $('#openDoor').onclick = () => {
-    if (!toggleDoor()) return
+    if (!(byWatchDoor(player) ? toggleWatchDoor(player) : toggleDoor())) return
     reset()
     state.moved = true
     $('#scene').focus()
