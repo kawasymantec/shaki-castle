@@ -5,7 +5,7 @@ import { planMarkup } from '../src/cellar-art.js'
 export function cellarSheet() {
   return `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" viewBox="0 0 960 1410" width="960" height="1410" role="img" aria-labelledby="title desc">
   <title id="title">シャキ城　地下への道順と牢の推定図</title>
-  <desc id="desc">北側回廊の両開き扉を抜けて柱廊の先を左へ。途中に踊り場がある階段を下り、暗い通路を右に約30度曲がる。突き当たりで左折して、右手の覗き穴付きの扉から地下牢へ。入室時の左に牢が五室、右に看守の机と椅子。第20話と視聴者の記憶をもとにした非公式の推定図。</desc>
+  <desc id="desc">北側回廊の両開き扉を抜けて柱廊の先を左へ。途中に踊り場がある階段を下り、暗い通路の突き当たりを左折。その先で右に約30度曲がり、右手の覗き穴付きの扉から地下牢へ。入室時の左に牢が五室、右に看守の机と椅子。第20話と視聴者の記憶をもとにした非公式の推定図。</desc>
   <defs>
     <radialGradient id="bg" cx=".53" cy=".38" r=".74">
       <stop stop-color="#2d2d25"/><stop offset="1" stop-color="#141510"/>
@@ -22,13 +22,13 @@ export function cellarSheet() {
     <text x="69" y="65" font-family="Georgia,serif" font-size="18" letter-spacing="5" fill="#e7c382">SHAKI CASTLE</text>
     <text x="64" y="118" font-family="'Yu Mincho','Noto Serif CJK JP',serif" font-size="38" letter-spacing="3">シャキ城　地下への道順と牢の推定図</text>
     <text x="892" y="113" font-family="Georgia,serif" text-anchor="end" font-size="54" fill="#e8cb90">B1</text>
-    <g transform="translate(622 1006) scale(17.9)">${descentMarkup(false, true)}</g>
+    <g transform="translate(562 900) scale(15.5)">${descentMarkup(false, true)}</g>
     <g font-size="21" fill="#efd29b">
       <text x="68" y="205">01　北側回廊から</text>
-      <text x="68" y="718">02　突き当たりを左折した先</text>
+      <text x="68" y="718">02　緩く右に曲がった先</text>
       <text x="893" y="718" text-anchor="end" fill="#ded4bb" font-size="19">進行方向を上にした拡大図</text>
     </g>
-    <g transform="translate(151 2097) scale(26.4)">${planMarkup(true)}</g>
+    <g transform="translate(153 2050) scale(25.5)">${planMarkup(true)}</g>
     <path d="M590 1213h66" stroke="#ffcd76" stroke-width="4" stroke-dasharray="8 9" stroke-linecap="round"/>
     <text x="682" y="1220" font-size="21">地下牢への道順</text>
     <g font-size="20">

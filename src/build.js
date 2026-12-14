@@ -499,7 +499,8 @@ export function finish() {
         }
       }
       if (name === 'grass') shade *= 0.57
-      if (name === 'iron' && dungeon) shade = z < -30 ? 0.67 : 1.91
+      if (name === 'iron' && dungeon)
+        shade = b.zone === 'cellar' || b.zone === 'panel' || z < -30 ? 0.67 : 1.91
       if (name !== 'lit') for (let k = 0; k < 3; k++) b.color[t + k] *= shade
       let energy = 0
       for (const a of nearby.get(bucket(x, z)) ?? empty) {

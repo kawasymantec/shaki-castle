@@ -18,44 +18,49 @@ export const landingStart = westTop - 3.72,
   landingEnd = landingStart - 2.16,
   foot = landingEnd - 4.03
 export const landing = (landingStart + landingEnd) / 2
-export const sideRoom = { x: landing, z: joinSouth + 1.66, half: 1.74, depth: 3.32 }
-export const front = { x: axis - 1.02, half: 1.1, end: joinNorth - 7.75 }
+// Both flights and the landing share a clear width, independent of the cross aisle.
+const stairScale = 2 / 3
+export const westHalf = reach * stairScale
+export const roomEntryZ = junction + westHalf
+export const sideRoom = { x: landing, z: roomEntryZ + 1.66, half: 1.74, depth: 3.32 }
+export const front = { x: axis - 1.02, half: 1.1 * stairScale, end: joinNorth - 7.75 }
 export const farWalk = { x: axis + 1.28, half: 0.84, end: joinNorth - 9.25 }
 export const stairRise = 0.174
 export const levels = [0, 12 * stairRise, 25 * stairRise]
 export const tunnelHalf = 0.66
 
-// Centreline of the unlit passage. A circular fillet turns the walker's
-// heading 30 degrees to the right; the next corner is a square left turn.
+// Walk west to the end wall, turn left (south), then follow a 30°
+// right-hand arc. Keep all three straight runs and the original radius.
+export const elbow = [foot - 5.4, junction]
 export const turn = Math.PI / 6
-const radius = 3.6,
-  start = foot - 5.4
-export const tunnel = [[foot, junction]]
-for (let i = 0; i <= 8; i++) {
+const radius = 3.6
+export const bend = [elbow[0], junction + 7.3]
+export const arc = Array.from({ length: 9 }, (_, i) => {
   const a = (turn * i) / 8
-  tunnel.push([start - radius * Math.sin(a), junction - radius * (1 - Math.cos(a))])
-}
-const arcEnd = tunnel.at(-1)
-export const elbow = [arcEnd[0] - 7.3 * Math.cos(turn), arcEnd[1] - 7.3 * Math.sin(turn)]
-tunnel.push(elbow)
+  return [bend[0] - radius * (1 - Math.cos(a)), bend[1] + radius * Math.sin(a)]
+})
+export const tunnel = [[foot, junction], elbow, ...arc]
+const arcEnd = arc.at(-1)
 
 // Preserve the dimensions of the existing prison. Local +X is now to
 // the right of a person walking the last stretch towards its door.
 export const jailAngle = Math.PI - turn
 const c = Math.cos(jailAngle),
   s = Math.sin(jailAngle)
-export const elbowX = 0.78,
-  elbowZ = -33.8
+export const passageX = 0.78,
+  passageZ = -33.8
 export function jailPoint(x, z) {
-  return [elbow[0] + c * (x - elbowX) + s * (z - elbowZ), elbow[1] - s * (x - elbowX) + c * (z - elbowZ)]
+  return [
+    arcEnd[0] + c * (x - passageX) + s * (z - passageZ),
+    arcEnd[1] - s * (x - passageX) + c * (z - passageZ),
+  ]
 }
 export function jailLocal(x, z) {
-  const u = x - elbow[0],
-    v = z - elbow[1]
-  return [elbowX + c * u - s * v, elbowZ + s * u + c * v]
+  const u = x - arcEnd[0],
+    v = z - arcEnd[1]
+  return [passageX + c * u - s * v, passageZ + s * u + c * v]
 }
 export const jailOrigin = jailPoint(0, 0)
-export const inPrison = (x, z) => x > elbowX - 1.38 && z <= elbowZ + tunnelHalf + 0.01
 export const descentPath = [
   [axis, gate.z],
   [axis, junction],
@@ -89,6 +94,7 @@ const within = (value, center, half) => Math.abs(value - center) <= half
 const fraction = (t) => Math.max(0, Math.min(1, t))
 export function tunnelAt(x, z, margin = 0.23) {
   if (x > foot + margin) return false
+  if (within(x, elbow[0], tunnelHalf - margin) && within(z, junction, tunnelHalf - margin)) return true
   for (let i = 1; i < tunnel.length; i++) {
     const [u, v] = tunnel[i - 1],
       dx = tunnel[i][0] - u,
@@ -123,12 +129,20 @@ export function depthBelow(x, z) {
     if (within(x, farWalk.x, farWalk.half - r) && z >= farWalk.end + 0.55) return 0
     return
   }
-  if (x >= westTop && x <= eastEnd - r && within(z, junction, reach - r)) return 0
+  if (x >= westTop && x <= eastEnd - r && within(z, junction, reach - r)) {
+    if (x < westTop + r && !within(z, junction, westHalf - r)) return
+    return 0
+  }
   if (x >= foot && x < westTop) {
-    if (within(x, landing, 0.69 - r) && z >= joinSouth - r && z < joinSouth + 0.46) return levels[1]
-    if (within(x, landing, sideRoom.half - r) && z >= joinSouth + 0.46 && z < joinSouth + sideRoom.depth - r)
+    if (within(x, landing, 0.69 - r) && z >= roomEntryZ - r && z < roomEntryZ + 0.46) return levels[1]
+    if (
+      within(x, landing, sideRoom.half - r) &&
+      z >= roomEntryZ + 0.46 &&
+      z < roomEntryZ + sideRoom.depth - r
+    )
       return levels[1]
-    if (!within(z, junction, reach - r) || (x < foot + r && !within(z, junction, tunnelHalf - r))) return
+    const half = x < foot + r ? tunnelHalf : westHalf
+    if (!within(z, junction, half - r)) return
     return (
       levels[1] * fraction((westTop - x) / 3.72) + (levels[2] - levels[1]) * fraction((landingEnd - x) / 4.03)
     )
@@ -138,7 +152,7 @@ export function depthBelow(x, z) {
 
 export function descentName(x, z) {
   if (x <= foot) return '暗い地下通路'
-  if (z > joinSouth && x < westTop) return '踊り場の小部屋'
+  if (z > roomEntryZ && x < westTop) return '踊り場の小部屋'
   if (x <= westTop) {
     if (x <= landingStart && x >= landingEnd) return '踊り場'
     return '左の下り階段'

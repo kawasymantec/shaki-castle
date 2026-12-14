@@ -23,7 +23,13 @@ function ambience(frequency, quality) {
   return gain
 }
 function chirp() {
-  if (on && daylight.value > 0.33 && player.z > -22 && !document.hidden) {
+  if (
+    on &&
+    daylight.value > 0.33 &&
+    player.z > -22 &&
+    (player.z > 0 || player.floor >= 0) &&
+    !document.hidden
+  ) {
     const start = ctx.currentTime
     for (let i = 0; i < 3; i++) {
       const b = ctx.createOscillator(),

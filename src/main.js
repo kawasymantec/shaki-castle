@@ -2,7 +2,7 @@ import { gateLeaves, approach } from './approach.js'
 import { pollen } from './air.js'
 import { crafts } from './crafts.js'
 import { compositor } from './post.js'
-import { door, hingeZ } from './cellar-plan.js'
+import { door, hingeZ, prisonRoom } from './cellar-plan.js'
 import { doorPanel, dungeon } from './cells.js'
 import { stairwell, descent, leaf } from './descent.js'
 import { gate, aisle, doubleDoor, advanceGate, jailPoint } from './descent-plan.js'
@@ -242,9 +242,10 @@ function frame(now) {
     camera.layers.enable(5)
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    const inCells = !!prisonRoom(p.x, p.z)
     const seesStairs =
-      (p.z > gate.z || Math.abs(p.x - gate.x) < aisle + 1.4) && frustum.intersectsBox(entrance)
-    const underground = p.z < -22.5 && !seesStairs
+      !inCells && (p.z > gate.z || Math.abs(p.x - gate.x) < aisle + 1.4) && frustum.intersectsBox(entrance)
+    const underground = inCells || (p.z < -22.5 && !seesStairs)
     // Below the stairs there is no direct sunlight. Defer any number of
     // time changes to a single shadow update on the way back out.
     if (underground && frame.drawn !== undefined) {
@@ -262,7 +263,11 @@ function frame(now) {
     camera.layers.enable(2)
     // The double door is opaque. No underground batches are needed
     // while walking the court with both leaves closed.
-    if ((p.z > gate.z && !doubleDoor.progress) || (p.z >= 0 && p.floor < 1)) {
+    if (inCells) {
+      camera.layers.disable(0)
+      camera.layers.disable(5)
+      camera.layers.disable(3)
+    } else if ((p.z > gate.z && !doubleDoor.progress) || (p.z >= 0 && p.floor < 1)) {
       camera.layers.disable(2)
     } else if (p.z > -21 || (p.z < -22.5 && !renderer.shadowMap.needsUpdate)) {
       if (!seesStairs) {

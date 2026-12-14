@@ -1,5 +1,5 @@
 import { at, box, face, post, grid, rand, PI, lamps, world } from './build.js'
-import { elbowX, elbowZ, levels, tunnelHalf } from './descent-plan.js'
+import { passageX, passageZ, levels, tunnelHalf } from './descent-plan.js'
 import { lamp, arch, low } from './court.js'
 import { cells, chair, chamber, desk, door, hall, jambs, passage, rooms, seat, walls } from './cellar-plan.js'
 
@@ -196,19 +196,18 @@ function rearRoom() {
 
 // The dark final run ends in a small pool of light at the peephole.
 function corridor() {
-  for (const z of [elbowZ - 1.17, -37.55, -40.18, -44.9]) {
-    at(elbowX, 0, z, 0, () => arch(0.66, 1.94, 0.43, 3.76, 0.19, 'wall', 0.53, 0.083, 'blocks'))
+  for (const z of [passageZ - 1.17, -37.55, -40.18, -44.9]) {
+    at(passageX, 0, z, 0, () => arch(0.66, 1.94, 0.43, 3.76, 0.19, 'wall', 0.53, 0.083, 'blocks'))
   }
-  // The transverse incoming vault opens into a square turning bay.
-  const start = elbowZ - tunnelHalf,
-    end = passage.z - passage.d / 2
-  at(elbowX, 0, (start + end) / 2, 0, () =>
-    arch(tunnelHalf + 0.005, 2.03, 0.51, ceiling, start - end, 'brick', 0.42, 0),
+  const end = passage.z - passage.d / 2
+  at(passageX, 0, (passageZ + end) / 2, 0, () =>
+    arch(tunnelHalf + 0.005, 2.03, 0.51, ceiling, passageZ - end, 'brick', 0.42, 0),
   )
-  at(elbowX - tunnelHalf - 0.16, 0, elbowZ, PI / 2, () =>
-    arch(tunnelHalf, 1.745, 0.473, ceiling, 0.32, 'blocks', 0.34, 0.061, 'brick'),
+  // Span the seam between the curved floor and the straight corridor.
+  box('rock', passageX, 0.001, passageZ, 2 * tunnelHalf, 0.024, 0.16, 0.45, 0.25)
+  at(passageX, 0, passageZ, 0, () =>
+    arch(tunnelHalf, 1.745, 0.473, ceiling, 0.16, 'blocks', 0.34, 0.061, 'brick'),
   )
-  box('brick', passage.x, 2.618, elbowZ, passage.w + 0.16, 0.22, 2 * tunnelHalf + 0.035, 0.37, 0.38)
   at(0.26, 2.01, -42.1, PI / 2, () => lamp(0, 0, 0, 0.55, 1.17, true))
   at(door.x, 0, door.z, -PI / 2, () => {
     box('wall', 0, 3.12, 0, door.d, 1.28, 0.32, 0.85, 0.45)

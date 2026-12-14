@@ -74,7 +74,9 @@ import {
   levels,
   sideRoom,
   foot,
-  tunnel,
+  elbow,
+  bend,
+  arc,
   turn,
   tunnelHalf,
   descentPath,
@@ -379,7 +381,11 @@ startTour(true)
 go('stairs')
 assert.ok(!tour.active)
 startTour(false, true)
-for (let t = 0; t < 40 && tour.active; t += 0.05) advanceTour(0.05)
+for (let t = 0; t < 40 && tour.active; t += 0.05) {
+  const before = p.yaw
+  advanceTour(0.05)
+  assert.ok(Math.abs(p.yaw - before) < 0.12, 'No camera jumps on either turn')
+}
 assert.ok(!tour.active && byDoor() && doubleDoor.open)
 go('stairs')
 const northBays = wings.find((w) => w.name === 'north').bays
@@ -435,9 +441,20 @@ walkTo(foot - 2, junction)
 move(0, 1.7)
 assert.ok(p.z - junction < tunnelHalf - 0.22 && p.z - junction > tunnelHalf - 0.31)
 walkTo(foot - 2, junction)
-for (const point of tunnel.slice(1)) walkTo(...point)
-const [tx, tz] = tunnel.at(-2)
-equal(Math.atan2(tz - p.z, tx - p.x), Math.PI / 6)
+// The end wall forces a left turn first. From south, the gentle
+// right turn must finish facing south-west, with the door on our right.
+walkTo(...elbow)
+equal(p.z, junction)
+move(-1, 0)
+assert.ok(p.x > elbow[0] - tunnelHalf && p.x < elbow[0] - 0.32)
+walkTo(...elbow)
+walkTo(...bend)
+equal(bend[0], elbow[0])
+assert.ok(bend[1] > elbow[1] + 7)
+for (const point of arc.slice(1)) walkTo(...point)
+const [doorX, doorZ] = jailPoint(...route[1])
+equal(Math.atan2(p.x - doorX, doorZ - p.z), Math.PI / 6)
+equal(currentLevel(), 0)
 equal(jailAngle, Math.PI - turn)
 const jx = () => jailLocal(p.x, p.z)[0],
   jz = () => jailLocal(p.x, p.z)[1]
@@ -454,7 +471,7 @@ assert.equal(placeName(), '地下通路')
 assert.equal(toggleDoor(), false)
 assert.ok(route[0][1] - door.z > 9, 'approach corridor should extend past the foot of the stairs')
 jailWalk(...route[1])
-assert.ok(door.x > jx(), 'door must be on the right after the left turn')
+assert.ok(door.x > jx(), 'door must be on the right after the gentle bend')
 jailMove(5, 0)
 assert.ok(jx() < door.x && jx() > door.x - 0.4, 'closed panel must stop the player')
 assert.equal(peek(), true)

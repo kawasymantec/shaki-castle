@@ -43,7 +43,7 @@ export function classifyView(batches, camera, frustum, updateShadows, depth) {
     (depth >= hallExit || inPassage(eye.x, eye.z))
   const street = depth > wicket.z + 0.24
   const court = (inside || street) && arch(eye, frustum)
-  const corridor = eye.z < -22 && jailLocal(eye.x, eye.z)[0] < door.x - 0.24
+  const corridor = eye.y < 0 && eye.z < 0 && jailLocal(eye.x, eye.z)[0] < door.x - 0.24
   // Use the entire door, including when closed. The peephole looks
   // directly into the same room and must never reveal a culled interior.
   const room = corridor && jail(eye, frustum)

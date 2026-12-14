@@ -12,6 +12,7 @@ import {
   reach,
   eastEnd,
   westTop,
+  westHalf,
   landing,
   landingStart,
   landingEnd,
@@ -21,12 +22,10 @@ import {
   sideRoom,
   stairRise,
   levels,
-  tunnel,
+  elbow,
+  arc,
   tunnelHalf,
   turn,
-  jailPoint,
-  elbowX,
-  elbowZ,
 } from './descent-plan.js'
 
 const sides = [-1, 1]
@@ -138,13 +137,18 @@ function crossAisle() {
   for (const x of [axis + aisle + 1.48, eastEnd - 1.5])
     at(x, 1.85, joinSouth - 0.29, PI, () => lamp(0, 0, 0, 0.77, 1.7, true))
   // Split the forward opening into the descending flight and a level way.
-  masonry(axis + 0.26, joinNorth - 0.17, 0.36, 0.38)
+  const left = front.x - front.half,
+    right = front.x + front.half
+  const passageEdge = farWalk.x - farWalk.half
+  const divider = (right + passageEdge) / 2
+  masonry((westTop + left) / 2, joinNorth - 0.17, left - westTop, 0.38)
+  masonry(divider, joinNorth - 0.17, passageEdge - right, 0.38)
   for (const a of [front, farWalk]) {
-    at(a.x, 0, joinNorth, 0, () =>
-      arch(a.half, 1.92, a === front ? 0.8 : 0.629, height, 0.283, 'rubble', 1.06, 0.112, 'blocks'),
+    at(a.x, 0, joinNorth - 0.17, 0, () =>
+      arch(a.half, 1.92, a === front ? 0.8 : 0.629, height, 0.38, 'rubble', 1.06, 0.112, 'blocks'),
     )
   }
-  lamp(axis + 0.26, 1.91, joinNorth + 0.256, 0.81, 1.82, true)
+  lamp(divider, 1.91, joinNorth + 0.256, 0.81, 1.82, true)
 }
 
 // The stair always descends in local -Z. A sloping soffit over the
@@ -182,8 +186,8 @@ function flight(half, count, dark = false) {
     }
     if (!dark) {
       for (const step of [3, count - 4])
-        at(s * (half - 0.29), 1.863 - step * stairRise, -step * 0.31, (-s * PI) / 2, () =>
-          lamp(0, 0, 0, 0.614, 1.28, true),
+        at(s * (half - 0.18), 2.04 - step * stairRise, -step * 0.31, (-s * PI) / 2, () =>
+          lamp(0, 0, 0, 0.47, 0.96, true),
         )
     }
   }
@@ -227,15 +231,15 @@ function frontWays() {
 function halfway() {
   at(landing, -levels[1], junction, 0, () => {
     const w = landingStart - landingEnd
-    paving(0, 0, w, reach * 2)
-    masonry(0, -reach - 0.12, w, 0.24)
-    box('brick', 0, 3.078, 0, w, 0.18, reach * 2, 0.71, 0.43)
+    paving(0, 0, w, westHalf * 2)
+    masonry(0, -westHalf - 0.12, w, 0.24)
+    box('brick', 0, 3.078, 0, w, 0.18, westHalf * 2, 0.71, 0.43)
     // Facing west, the south opening is to the walker's left.
-    at(0, 0, reach + 0.109, PI, () => arch(0.69, 1.72, 0.561, 3, 0.236, 'wall', 1, 0.101, 'blocks'))
-    for (const s of sides) masonry((s * (w / 2 + 0.69)) / 2, reach + 0.11, w / 2 - 0.69, 0.229, 3)
-    lamp(0, 1.789, -reach + 0.279, 0.66, 1.72, true)
+    at(0, 0, westHalf + 0.109, PI, () => arch(0.69, 1.72, 0.561, 3, 0.236, 'wall', 1, 0.101, 'blocks'))
+    for (const s of sides) masonry((s * (w / 2 + 0.69)) / 2, westHalf + 0.11, w / 2 - 0.69, 0.229, 3)
+    lamp(0, 2.04, -westHalf + 0.18, 0.47, 1.14, true)
     const { half, depth } = sideRoom
-    at(0, 0, reach + depth / 2, 0, () => {
+    at(0, 0, westHalf + depth / 2, 0, () => {
       paving(0, 0, half * 2, depth)
       for (const s of sides) {
         masonry(s * (half + 0.12), 0, 0.24, depth + 0.23, 2.92)
@@ -251,35 +255,60 @@ function halfway() {
 
 function westWays() {
   at(westTop, 0, junction, PI / 2, () => {
-    arch(reach, 1.93, 0.89, height, 0.36, 'rubble', 1.02, 0.147, 'blocks')
-    flight(reach, 12)
+    // Shoulder the narrower stair opening into the full-width cross aisle.
+    for (const s of sides) masonry((s * (reach + westHalf)) / 2, 0, reach - westHalf, 0.36, height)
+    arch(westHalf, 1.93, 0.89, height, 0.36, 'rubble', 1.02, 0.147, 'blocks')
+    flight(westHalf, 12)
   })
   halfway()
   at(landingStart, -levels[1], junction, PI / 2, () =>
-    arch(reach, 1.87, 0.74, 3.13, 0.19, 'wall', 0.94, 0.104, 'blocks'),
+    arch(westHalf, 1.87, 0.74, 3.13, 0.19, 'wall', 0.94, 0.104, 'blocks'),
   )
   at(landingEnd, -levels[1], junction, PI / 2, () => {
-    arch(reach, 1.87, 0.74, 3, 0.296, 'wall', 0.94, 0.104, 'blocks')
-    flight(reach, 13)
+    arch(westHalf, 1.87, 0.74, 3, 0.296, 'wall', 0.94, 0.104, 'blocks')
+    flight(westHalf, 13)
   })
   at(foot, -levels[2], junction, PI / 2, () => {
     arch(tunnelHalf, 1.73, 0.532, 3.03, 0.32, 'blocks', 0.6, 0.101, 'brick')
     for (const s of sides)
-      box('wall', (s * (reach + tunnelHalf)) / 2, 1.54, 0, reach - tunnelHalf, 3.2, 0.314, 0.65, 0.37)
+      box('wall', (s * (westHalf + tunnelHalf)) / 2, 1.54, 0, westHalf - tunnelHalf, 3.2, 0.314, 0.65, 0.37)
   })
 }
 
-// Build the walls from the very same curved centreline as walking and
-// the plan. Only a trace of cool reflected light survives beyond the stairs.
+// Stop each vault at the edge of the square turn. The solid faces
+// are west and north; the openings face the stairs and the south leg.
 function narrowWay() {
-  // Stop at the jamb. Extending both walls to the centre of the bend
-  // would put the left wall halfway across the walker's next passage.
-  const opening = jailPoint(elbowX - tunnelHalf - 0.16, elbowZ)
-  const stations = [...tunnel.slice(0, -1), opening].map(([x, z], i) => {
-    const a = turn * Math.min(1, Math.max(0, (i - 1) / 8))
-    return { x, z, rx: sin(a), rz: -cos(a) }
+  const [x, z] = elbow,
+    h = tunnelHalf
+  const run = foot - x
+  vault(
+    [
+      { x: foot, z, rx: 0, rz: -1 },
+      { x: x + h, z, rx: 0, rz: -1 },
+    ],
+    0,
+  )
+  at(x, 0, z, 0, () => {
+    floor('flag', 0, 0.002, 0, 2 * h, 2 * h, 0.72, 0.22)
+    box('wall', -h - 0.12, 1.26, 0, 0.24, 2.58, 2 * h + 0.02, 0.94, 0.31)
+    box('wall', 0, 1.26, -h - 0.12, 2 * h + 0.02, 2.58, 0.24, 0.68, 0.31)
+    box('brick', 0, 2.4, 0, 2 * h + 0.02, 0.16, 2 * h + 0.02, 0.42, 0.28)
+    for (const d of [h, run - 2.6, run - 1.18]) at(d, 0, 0, PI / 2, rib)
+    for (const d of [h, 2.94, 5.82]) at(0, 0, d, PI, rib)
   })
-  let distance = 0
+  const curve = arc.map(([x, z], i) => {
+    const a = (turn * i) / (arc.length - 1)
+    return { x, z, rx: -cos(a), rz: -sin(a) }
+  })
+  vault([{ x, z: z + h, rx: -1, rz: 0 }, ...curve], run + h)
+}
+
+function rib() {
+  arch(tunnelHalf, 1.745, 0.473, 2.6, 0.131, 'blocks', 0.234, 0.049, 'brick')
+}
+
+// Follow the same centreline as the collision bounds and map.
+function vault(stations, distance) {
   for (let i = 1; i < stations.length; i++) {
     const p = stations[i - 1],
       q = stations[i]
@@ -352,18 +381,6 @@ function narrowWay() {
       '#afbacc',
     )
     distance += len
-  }
-  for (const [i, d] of [
-    [0, 1.47],
-    [0, 4.65],
-    [9, 1.25],
-    [9, 4.45],
-  ]) {
-    const { x, z } = stations[i]
-    const a = i ? turn : 0
-    at(x - cos(a) * d, 0, z - sin(a) * d, PI / 2 - a, () =>
-      arch(tunnelHalf, 1.745, 0.473, 2.6, 0.131, 'blocks', 0.234, 0.049, 'brick'),
-    )
   }
 }
 

@@ -1,5 +1,5 @@
 import { galleryX, galleryZ, gallery, mouth } from './court-plan.js'
-import { axis as descentAxis, descentPath, jailPoint, elbowX } from './descent-plan.js'
+import { axis as descentAxis, descentPath, jailPoint, passageX } from './descent-plan.js'
 import { door } from './cellar-plan.js'
 
 // +X is east and -Z north in the viewer. The long axis of the courtyard
@@ -155,5 +155,5 @@ export const path = [
   ...[...exteriorPath, ...vestibulePath].map(([x, z]) => worldPoint(x, z)),
   ...courtPath,
   ...descentPath,
-  jailPoint(elbowX, door.z),
+  jailPoint(passageX, door.z),
 ]
