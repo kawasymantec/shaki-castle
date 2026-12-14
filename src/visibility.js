@@ -1,5 +1,6 @@
 import { Box3, Frustum, Vector3 } from 'three'
 import { passage, hallExit, inPassage, wicket } from './approach-plan.js'
+import { jailPoint, jailLocal } from './descent-plan.js'
 import { door } from './cellar-plan.js'
 
 // Restrict the distant room to rays through its opening. The rectangular
@@ -27,7 +28,12 @@ function opening([x, z], [xx, zz], bottom, top) {
 const [ax, az] = passage.archLeft,
   [bx, bz] = passage.archRight
 const arch = opening([ax - 0.12, az - 0.12], [bx + 0.12, bz + 0.12], -0.12, 3.25)
-const jail = opening([door.x, door.z - door.d / 2 - 0.2], [door.x, door.z + door.d / 2 + 0.2], -4.15, -1.34)
+const jail = opening(
+  jailPoint(door.x, door.z - door.d / 2 - 0.2),
+  jailPoint(door.x, door.z + door.d / 2 + 0.2),
+  -4.15,
+  -1.34,
+)
 
 export function classifyView(batches, camera, frustum, updateShadows, depth) {
   const eye = camera.position
@@ -37,19 +43,20 @@ export function classifyView(batches, camera, frustum, updateShadows, depth) {
     (depth >= hallExit || inPassage(eye.x, eye.z))
   const street = depth > wicket.z + 0.24
   const court = (inside || street) && arch(eye, frustum)
-  const corridor = eye.z < -22 && eye.x < door.x - 0.24
+  const corridor = eye.z < -22 && jailLocal(eye.x, eye.z)[0] < door.x - 0.24
   // Use the entire door, including when closed. The peephole looks
   // directly into the same room and must never reveal a culled interior.
   const room = corridor && jail(eye, frustum)
   for (const { mesh, layer, bounds, zone } of batches) {
-    if (zone === 'panel') continue
+    if (zone === 'panel' || zone === 'firstLeaf' || zone === 'secondLeaf') continue
     mesh.layers.mask = layer
     if (!mesh.visible || !(camera.layers.mask & layer)) continue
     // The shadow pass uses the main camera's layers. On a refresh keep
     // offscreen casters available to the light's own frustum.
     if (!(updateShadows && mesh.castShadow)) {
       const beyondArch = zone === 'outside' && (inside || (street && bounds.max.y < 7))
-      const beyondDoor = zone === 'cellar' && corridor && bounds.min.x > door.x + 0.2
+      const beyondDoor =
+        zone === 'cellar' && corridor && jailLocal(bounds.max.x, bounds.max.z)[0] > door.x + 0.2
       if (
         !frustum.intersectsBox(bounds) ||
         (beyondArch && !court?.intersectsBox(bounds)) ||

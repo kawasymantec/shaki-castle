@@ -1,6 +1,6 @@
 // Map north is -Z. Use the inner edges of the galleries in the Sheki
 // nomination, p.33 fig.2.11 (201:342, basin centre 94/342 from the south).
-// Keep the north gallery and cellar at their original Z coordinates.
+// The north stair from the garden remains on the centreline.
 export const halfWidth = 10.5,
   halfLength = 18
 // Dimensions are in model units. The clear width is measured at a rib,
@@ -15,7 +15,7 @@ export const galleryX = halfWidth + gallery.axis,
 
 // Local X runs clockwise around the court. East and west intervals are
 // relative spacings of the piers on fig. 2.11, including the half bays.
-// Keep the stair aligned with the walk and the independent cellar entrance.
+// The central upper landing is above the main walk through the garden.
 function facade(name, x, z, angle, half, intervals) {
   const length = 2 * half
   const unit = length / intervals.reduce((a, b) => a + b)
@@ -70,8 +70,7 @@ export function supports(wing, level) {
 }
 // Local Z for the platform, bridges and rim is relative to pool.z.
 export const pool = { z: 8.1, rx: 6.5, rz: 5.9, deckX: 3.65, deckZ: 3.2, bridge: 0.83, rise: 0.46, run: 0.92 }
-// This flight goes up from the garden. The cellar starts behind the
-// north arcade and remains accessible across the back of the landing.
+// This flight goes up from the garden. The cellar entrance is one bay east.
 export const flight = { x: 0, foot: -11.3, top: -17.54, half: 1.02, steps: 21 }
 export const lawn = { inner: 1.04, outer: 6.69, north: -10.02, south: 1.32, bevel: 1.06 }
 export const trees = [

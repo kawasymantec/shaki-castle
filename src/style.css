@@ -471,8 +471,10 @@ dt {
 }
 #floors button {
   flex: 1;
+  padding: 0 1px;
+  white-space: nowrap;
   height: 36px;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.04em;
   color: #fff9ebba;
   border-radius: 7px;
 }
@@ -804,8 +806,13 @@ button[hidden] {
     margin-top: 12px;
   }
   .cellar #drawing {
-    width: min(100%, 34dvh);
+    width: min(100%, 45dvh);
     margin: auto;
+  }
+  .descent #drawing button {
+    min-width: 19px;
+    height: 19px;
+    font-size: 11px;
   }
   .cellar #places {
     display: grid;
@@ -872,7 +879,16 @@ button[hidden] {
   padding-block: 8px;
 }
 @media (min-width: 581px) {
-  #map.cellar {
+  #map.descent {
+    width: min(95%, 836px);
+  }
+  .descent #places {
+    gap: 2px;
+  }
+  .descent #places button {
+    padding-block: 5px;
+  }
+  #map.cellar:not(.descent) {
     width: min(93%, 680px);
   }
   .cellar #mapBody {

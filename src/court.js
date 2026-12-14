@@ -1,4 +1,5 @@
 import { wings, flight, gallery, supports, passages, entryBay, mouth, halfWidth } from './court-plan.js'
+import { entry as cellarEntry } from './descent-plan.js'
 import { corner } from './approach-plan.js'
 import { watchBay, room } from './watch-plan.js'
 import {
@@ -177,7 +178,7 @@ function bay(b, level, i) {
   const { span, center, small, landing, solidBelow } = b
   const { pier, depth, wall } = gallery
   const r = (span - pier) / 2
-  const through = !level && landing
+  const through = !level && b === cellarEntry
   at(center, low + step * level, 0, 0, () => {
     if (level || !solidBelow) {
       arch(

@@ -1,0 +1,150 @@
+import { wings, halfLength, gallery } from './court-plan.js'
+
+// X east, -Z north. Keep the upper landing where it is. The two leaves
+// belong to the next bay east of the former entrance.
+const north = wings.find((w) => w.name === 'north').bays
+export const entry = north[north.findIndex((b) => b.landing) + 1]
+export const gate = { x: entry.center, z: -halfLength - gallery.wall - 0.34, half: 1.04, height: 2.53 }
+export const columns = [-23.92, -26.59, -29.26, -31.93]
+export const axis = gate.x
+export const junction = -34.55
+export const aisle = 2.12,
+  reach = 1.25
+export const joinSouth = junction + reach,
+  joinNorth = junction - reach
+export const eastEnd = axis + 9.22
+export const westTop = axis - aisle
+export const landingStart = westTop - 3.72,
+  landingEnd = landingStart - 2.16,
+  foot = landingEnd - 4.03
+export const landing = (landingStart + landingEnd) / 2
+export const sideRoom = { x: landing, z: joinSouth + 1.66, half: 1.74, depth: 3.32 }
+export const front = { x: axis - 1.02, half: 1.1, end: joinNorth - 7.75 }
+export const farWalk = { x: axis + 1.28, half: 0.84, end: joinNorth - 9.25 }
+export const stairRise = 0.174
+export const levels = [0, 12 * stairRise, 25 * stairRise]
+export const tunnelHalf = 0.66
+
+// Centreline of the unlit passage. A circular fillet turns the walker's
+// heading 30 degrees to the right; the next corner is a square left turn.
+export const turn = Math.PI / 6
+const radius = 3.6,
+  start = foot - 5.4
+export const tunnel = [[foot, junction]]
+for (let i = 0; i <= 8; i++) {
+  const a = (turn * i) / 8
+  tunnel.push([start - radius * Math.sin(a), junction - radius * (1 - Math.cos(a))])
+}
+const arcEnd = tunnel.at(-1)
+export const elbow = [arcEnd[0] - 7.3 * Math.cos(turn), arcEnd[1] - 7.3 * Math.sin(turn)]
+tunnel.push(elbow)
+
+// Preserve the dimensions of the existing prison. Local +X is now to
+// the right of a person walking the last stretch towards its door.
+export const jailAngle = Math.PI - turn
+const c = Math.cos(jailAngle),
+  s = Math.sin(jailAngle)
+export const elbowX = 0.78,
+  elbowZ = -33.8
+export function jailPoint(x, z) {
+  return [elbow[0] + c * (x - elbowX) + s * (z - elbowZ), elbow[1] - s * (x - elbowX) + c * (z - elbowZ)]
+}
+export function jailLocal(x, z) {
+  const u = x - elbow[0],
+    v = z - elbow[1]
+  return [elbowX + c * u - s * v, elbowZ + s * u + c * v]
+}
+export const jailOrigin = jailPoint(0, 0)
+export const inPrison = (x, z) => x > elbowX - 1.38 && z <= elbowZ + tunnelHalf + 0.01
+export const descentPath = [
+  [axis, gate.z],
+  [axis, junction],
+  [westTop, junction],
+  [landing, junction],
+  ...tunnel,
+]
+
+export const doubleDoor = { open: false, progress: 0 }
+export function gateSide({ x, z, floor }) {
+  if (floor > 1 || Math.abs(x - axis) > 1.48) return false
+  const back = gate.z - z
+  return back >= -3.36 && back < 2.92
+}
+export function gateClear(z) {
+  const back = gate.z - z
+  return back <= -0.315 || back >= gate.half + 0.31
+}
+export function toggleGate(p) {
+  if (!gateSide(p) || !gateClear(p.z) || doubleDoor.progress !== Number(doubleDoor.open)) return false
+  doubleDoor.open = !doubleDoor.open
+  return true
+}
+export function advanceGate(dt) {
+  const target = Number(doubleDoor.open)
+  if (doubleDoor.progress === target) return false
+  doubleDoor.progress = Math.min(1, Math.max(0, doubleDoor.progress + ((target ? 1 : -1) * dt) / 0.74))
+  return true
+}
+const within = (value, center, half) => Math.abs(value - center) <= half
+const fraction = (t) => Math.max(0, Math.min(1, t))
+export function tunnelAt(x, z, margin = 0.23) {
+  if (x > foot + margin) return false
+  for (let i = 1; i < tunnel.length; i++) {
+    const [u, v] = tunnel[i - 1],
+      dx = tunnel[i][0] - u,
+      dz = tunnel[i][1] - v
+    const t = fraction(((x - u) * dx + (z - v) * dz) / (dx * dx + dz * dz))
+    if (Math.hypot(x - u - dx * t, z - v - dz * t) <= tunnelHalf - margin) return true
+  }
+  return false
+}
+
+// Distance below the first-floor paving. Undefined means solid masonry.
+// The landing, cross aisle and two stairs meet without a step in height.
+export function depthBelow(x, z) {
+  const u = Math.abs(x - axis),
+    back = gate.z - z,
+    r = 0.23
+  if (z > joinSouth - r && x > westTop) {
+    if (u > aisle - r || (back < r && u > gate.half - r)) return
+    if (
+      !gateClear(z) &&
+      (doubleDoor.progress !== Number(doubleDoor.open) ||
+        (!doubleDoor.open && Math.abs(back) < 0.324) ||
+        (doubleDoor.open && Math.abs(u - gate.half) < 0.313))
+    )
+      return
+    if (columns.some((v) => Math.abs(z - v) < 0.51 && u > 0.97)) return
+    return 0
+  }
+  if (z < joinNorth + r && x >= westTop) {
+    if (within(x, front.x, front.half - r) && z >= front.end - 0.96)
+      return levels[2] * fraction((joinNorth - z) / 7.75)
+    if (within(x, farWalk.x, farWalk.half - r) && z >= farWalk.end + 0.55) return 0
+    return
+  }
+  if (x >= westTop && x <= eastEnd - r && within(z, junction, reach - r)) return 0
+  if (x >= foot && x < westTop) {
+    if (within(x, landing, 0.69 - r) && z >= joinSouth - r && z < joinSouth + 0.46) return levels[1]
+    if (within(x, landing, sideRoom.half - r) && z >= joinSouth + 0.46 && z < joinSouth + sideRoom.depth - r)
+      return levels[1]
+    if (!within(z, junction, reach - r) || (x < foot + r && !within(z, junction, tunnelHalf - r))) return
+    return (
+      levels[1] * fraction((westTop - x) / 3.72) + (levels[2] - levels[1]) * fraction((landingEnd - x) / 4.03)
+    )
+  }
+  if (tunnelAt(x, z)) return levels[2]
+}
+
+export function descentName(x, z) {
+  if (x <= foot) return '暗い地下通路'
+  if (z > joinSouth && x < westTop) return '踊り場の小部屋'
+  if (x <= westTop) {
+    if (x <= landingStart && x >= landingEnd) return '踊り場'
+    return '左の下り階段'
+  }
+  if (z < joinNorth) return x < axis + 0.17 ? '正面の下り階段' : '階段脇の通路'
+  if (x > axis + aisle) return '右の袋小路'
+  if (z < columns.at(-1) - 0.46) return '柱廊の分岐'
+  return z > gate.z ? '地下への両開き扉' : '地下への柱廊'
+}

@@ -12,6 +12,7 @@ import {
   passageView,
   watchEntrance,
   watchViews,
+  descentDetails,
   places,
   currentLevel,
   placeName,
@@ -57,6 +58,30 @@ import {
   trees,
 } from '../src/court-plan.js'
 import { cells, route, chair, roomAt, hall, door, desk, seat, openDoor } from '../src/cellar-plan.js'
+import {
+  axis,
+  gate,
+  doubleDoor,
+  toggleGate,
+  advanceGate,
+  columns,
+  junction,
+  joinNorth,
+  eastEnd,
+  front,
+  farWalk,
+  landing,
+  levels,
+  sideRoom,
+  foot,
+  tunnel,
+  turn,
+  tunnelHalf,
+  descentPath,
+  jailPoint,
+  jailLocal,
+  jailAngle,
+} from '../src/descent-plan.js'
 import { jailY } from '../src/cells.js'
 import {
   room as watch,
@@ -85,7 +110,7 @@ assert.equal(bob(0, 0.06), 0)
 assert.equal(bob(0, 1), 0)
 equal(bob(quarter, 0.05), 0.011)
 assert.equal(bob(0, 0.01, true), 0)
-for (const x of [...places, ...watchViews, watchEntrance]) {
+for (const x of [...places, ...watchViews, ...descentDetails, watchEntrance]) {
   teleport(x)
   assert.equal(currentLevel(), x.level)
   move(0.01, 0)
@@ -163,6 +188,10 @@ assert.equal(placeName(), 'くぐり戸')
 go('village')
 let previousHeight = p.floor
 for (const [x, z] of path) {
+  if (z === gate.z) {
+    assert.ok(toggleGate(p))
+    advanceGate(1)
+  }
   walkTo(x, z)
   const [, v] = localPoint(x, z)
   if (v >= wicket.z) {
@@ -319,68 +348,143 @@ assert.ok(Math.hypot(a - basin.x, b - basin.z) > basin.r, 'the fountain has to b
 for (const dt of [1 / 60, 0.21]) {
   startTour(dt === 0.21)
   const sequence = []
-  for (let t = 0; t < 76 && tour.active; t += dt) {
+  for (let t = 0; t < 110 && tour.active; t += dt) {
     const { x, z } = p
     advanceTour(dt)
     assert.ok(Math.hypot(p.x - x, p.z - z) <= dt * 2.85 + 0.00001, 'guided walk must be continuous')
     if (sequence.at(-1) !== placeName()) sequence.push(placeName())
   }
-  assert.deepEqual(sequence.slice(-8), [
+  assert.deepEqual(sequence.slice(-14), [
     '城門前',
     '門前の石段',
     'くぐり戸',
     '大門の間',
     '中庭へのアーチ',
     '石の回廊',
-    '地下への階段',
+    '地下への両開き扉',
+    '地下への柱廊',
+    '柱廊の分岐',
+    '左の下り階段',
+    '踊り場',
+    '左の下り階段',
+    '暗い地下通路',
     '地下通路',
   ])
   assert.ok(!tour.active && byDoor() && !doorState.open)
-  equal(p.yaw, Math.PI / 2)
-  equal(p.z, door.z)
+  equal(p.yaw, Math.PI / 2 - jailAngle)
+  equal(jailLocal(p.x, p.z)[1], door.z)
   equal(p.floor, jailY)
 }
 startTour(true)
 go('stairs')
 assert.ok(!tour.active)
+startTour(false, true)
+for (let t = 0; t < 40 && tour.active; t += 0.05) advanceTour(0.05)
+assert.ok(!tour.active && byDoor() && doubleDoor.open)
+go('stairs')
+const northBays = wings.find((w) => w.name === 'north').bays
+equal(axis, northBays[northBays.findIndex((b) => b.landing) + 1].center)
+walkTo(0, -galleryZ)
+move(0, -6)
+assert.ok(p.z > gate.z, 'old entrance is closed')
+walkTo(0, -galleryZ)
+walkTo(axis, -galleryZ)
+move(0, -5)
+assert.ok(p.z > gate.z && toggleGate(p))
+advanceGate(0.35)
+move(0, -1.5)
+assert.ok(p.z > gate.z, 'both leaves must clear before walking')
+advanceGate(1)
+walkTo(axis, gate.z - 0.65)
+assert.ok(!toggleGate(p), 'no closing inside the swing')
+assert.equal(columns.length, 4)
+for (const z of columns) {
+  walkTo(axis, z)
+  equal(p.floor, low)
+  for (const side of [-1, 1]) {
+    move(side * 2, 0)
+    assert.ok(Math.abs(p.x - axis) < 1, 'solid piers on both sides')
+    walkTo(axis, z)
+  }
+}
+walkTo(axis, junction)
+move(14, 0)
+assert.ok(p.x < eastEnd && p.x > eastEnd - 0.32)
+assert.equal(placeName(), '右の袋小路')
+for (const branch of [farWalk, front]) {
+  walkTo(branch.x, junction)
+  walkTo(branch.x, joinNorth - 3.875)
+  equal(p.floor, branch === front ? low - levels[2] / 2 : low)
+  move(0, -9)
+  equal(p.floor, branch === front ? jailY : low)
+  assert.ok(Math.abs(p.z - branch.end) < 1)
+  walkTo(branch.x, junction)
+}
+walkTo(axis, junction)
+walkTo(landing, junction)
+equal(p.floor, low - levels[1])
+walkTo(landing, sideRoom.z)
+assert.equal(placeName(), '踊り場の小部屋')
+equal(p.floor, low - levels[1])
+move(0, 4)
+assert.ok(p.z < sideRoom.z + sideRoom.depth / 2)
+walkTo(landing, junction)
+walkTo(foot, junction)
+equal(p.floor, jailY)
+walkTo(foot - 2, junction)
+move(0, 1.7)
+assert.ok(p.z - junction < tunnelHalf - 0.22 && p.z - junction > tunnelHalf - 0.31)
+walkTo(foot - 2, junction)
+for (const point of tunnel.slice(1)) walkTo(...point)
+const [tx, tz] = tunnel.at(-2)
+equal(Math.atan2(tz - p.z, tx - p.x), Math.PI / 6)
+equal(jailAngle, Math.PI - turn)
+const jx = () => jailLocal(p.x, p.z)[0],
+  jz = () => jailLocal(p.x, p.z)[1]
+const jailWalk = (x, z) => walkTo(...jailPoint(x, z))
+function jailMove(dx, dz) {
+  const c = Math.cos(jailAngle),
+    s = Math.sin(jailAngle)
+  move(c * dx + s * dz, c * dz - s * dx)
+}
 // Follow the complete path on foot. Test both sides of the swinging door.
-walkTo(...route[0])
+jailWalk(...route[0])
 equal(p.floor, jailY)
 assert.equal(placeName(), '地下通路')
 assert.equal(toggleDoor(), false)
-assert.ok(route[0][1] - door.z > 10, 'approach corridor should extend past the foot of the stairs')
-walkTo(...route[1])
-assert.ok(door.x > p.x, 'door must be on the right while heading north')
-move(5, 0)
-assert.ok(p.x < door.x && p.x > door.x - 0.4, 'closed panel must stop the player')
+assert.ok(route[0][1] - door.z > 9, 'approach corridor should extend past the foot of the stairs')
+jailWalk(...route[1])
+assert.ok(door.x > jx(), 'door must be on the right after the left turn')
+jailMove(5, 0)
+assert.ok(jx() < door.x && jx() > door.x - 0.4, 'closed panel must stop the player')
 assert.equal(peek(), true)
-equal(p.yaw, Math.PI / 2)
-equal(p.z, door.z)
+equal(p.yaw, Math.PI / 2 - jailAngle)
+equal(jz(), door.z)
 assert.ok(atPeephole())
 peek()
 assert.ok(!atPeephole())
 peek()
 assert.equal(toggleDoor(), true)
 advanceDoor(0.15)
-move(2, 0)
-assert.ok(p.x < door.x, 'wait for the door to open')
+jailMove(2, 0)
+assert.ok(jx() < door.x, 'wait for the door to open')
 advanceDoor(1)
 equal(doorState.progress, 1)
-walkTo(openDoor.x, door.z)
+jailWalk(openDoor.x, door.z)
 assert.equal(toggleDoor(), false, 'do not close onto a visitor')
-move(0, 2)
-assert.ok(p.z < openDoor.z && p.z > openDoor.z - 0.4, 'open panel blocks passage through the leaf')
-walkTo(openDoor.x, door.z)
-walkTo(...route[2])
+jailMove(0, 2)
+assert.ok(jz() < openDoor.z && jz() > openDoor.z - 0.4, 'open panel blocks passage through the leaf')
+jailWalk(openDoor.x, door.z)
+jailWalk(...route[2])
 assert.equal(placeName(), '拷問室')
-move(6, 0)
-assert.ok(p.x < chair.x && p.x > chair.x - 0.62, 'chair must stop the player')
-walkTo(...route[2])
-walkTo(21.43, -45.56)
-move(-4, 0)
-assert.ok(p.x > 19.6, 'rear room must be separated from the cells')
-walkTo(21.43, door.z)
-walkTo(4.7, door.z)
+jailMove(6, 0)
+assert.ok(jx() < chair.x && jx() > chair.x - 0.62, 'chair must stop the player')
+jailWalk(...route[2])
+jailWalk(21.43, -45.56)
+jailMove(-4, 0)
+assert.ok(jx() > 19.6, 'rear room must be separated from the cells')
+jailWalk(21.43, door.z)
+jailWalk(4.7, door.z)
 assert.equal(placeName(), '地下牢')
 assert.ok(
   cells.length >= 5 &&
@@ -388,42 +492,47 @@ assert.ok(
 )
 assert.equal(cells.filter((c) => c.wada).length, 1)
 for (const c of cells) {
-  walkTo(c.bars.x, hall.z)
-  move(0, -4)
+  jailWalk(c.bars.x, hall.z)
+  jailMove(0, -4)
   assert.equal(placeName(), '地下牢')
-  const stop = p.z - c.bars.z
+  const stop = jz() - c.bars.z
   assert.ok(stop > 0.28 && stop < 0.38, 'stop in front of bars')
-  walkTo(c.bars.x, hall.z)
-  walkTo(c.opening.x, hall.z)
-  walkTo(c.opening.x, c.z)
-  walkTo(c.x, c.z)
+  jailWalk(c.bars.x, hall.z)
+  jailWalk(c.opening.x, hall.z)
+  jailWalk(c.opening.x, c.z)
+  jailWalk(c.x, c.z)
   assert.equal(placeName(), c.wada ? '和田の牢' : '牢室')
-  move(0, -6)
-  assert.equal(roomAt(p.x, p.z), c, 'do not cross the rear wall')
-  walkTo(c.x, c.z)
-  walkTo(c.opening.x, c.z)
-  walkTo(c.opening.x, hall.z)
+  jailMove(0, -6)
+  assert.equal(roomAt(jx(), jz()), c, 'do not cross the rear wall')
+  jailWalk(c.x, c.z)
+  jailWalk(c.opening.x, c.z)
+  jailWalk(c.opening.x, hall.z)
 }
 for (const [object, x] of [
   [desk, desk.x + 0.91],
   [seat, seat.x],
 ]) {
   assert.ok(object.z > hall.z, 'watch desk and chair belong on the right on entry')
-  walkTo(x, hall.z)
-  move(0, 4)
-  assert.ok(Math.abs(p.z - (object.z - object.d / 2 - 0.23)) < 0.07)
-  walkTo(x, hall.z)
+  jailWalk(x, hall.z)
+  jailMove(0, 4)
+  assert.ok(Math.abs(jz() - (object.z - object.d / 2 - 0.23)) < 0.07)
+  jailWalk(x, hall.z)
 }
-walkTo(4.24, hall.z)
+jailWalk(4.24, hall.z)
 assert.equal(toggleDoor(), true)
 advanceDoor(1)
-move(-6, 0)
-assert.ok(p.x > door.x && p.x < door.x + 0.4)
-walkTo(4.24, hall.z)
+jailMove(-6, 0)
+assert.ok(jx() > door.x && jx() < door.x + 0.4)
+jailWalk(4.24, hall.z)
 assert.equal(toggleDoor(), true)
 advanceDoor(1)
-walkTo(...route[1])
-walkTo(...route[0])
+jailWalk(...route[1])
+jailWalk(...route[0])
+for (const point of [...descentPath].reverse()) walkTo(...point)
+walkTo(axis, -galleryZ)
+console.log(
+  'North double doors, four pairs of piers, both stairways, side room, dead end and curved passage passed.',
+)
 // The north gallery is usable below the upper landing, from either side.
 walkTo(0, -galleryZ)
 equal(p.floor, low)

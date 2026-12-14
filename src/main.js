@@ -3,7 +3,9 @@ import { pollen } from './air.js'
 import { crafts } from './crafts.js'
 import { compositor } from './post.js'
 import { door, hingeZ } from './cellar-plan.js'
-import { doorPanel, dungeon, stairwell } from './cells.js'
+import { doorPanel, dungeon } from './cells.js'
+import { stairwell, descent, leaf } from './descent.js'
+import { gate, aisle, doubleDoor, advanceGate, jailPoint } from './descent-plan.js'
 import { plants } from './plants.js'
 import * as T from 'three'
 import { inGateFrame, worldPoint, localPoint, wicket, hallEntry, hallExit } from './approach-plan.js'
@@ -20,6 +22,7 @@ import {
   inGate,
   prepareView,
   movingPanel,
+  gatePanels,
   softShadows,
 } from './build.js'
 import { createQuality } from './quality.js'
@@ -58,7 +61,10 @@ renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.05
 const camera = new T.PerspectiveCamera(64, innerWidth / innerHeight, 0.05, 320)
 camera.layers.enable(1)
-const entrance = new T.Box3(new T.Vector3(-1.9, -0.25, -22.3), new T.Vector3(1.9, 4.65, -21.2))
+const entrance = new T.Box3(
+  new T.Vector3(gate.x - gate.half - 0.14, 0, gate.z - 0.16),
+  new T.Vector3(gate.x + gate.half + 0.14, 3.1, gate.z + 0.51),
+)
 const [wx, wz] = worldPoint(wicket.x, wicket.z)
 const wicketView = new T.Box3(
   new T.Vector3(wx - 0.83, 0.3, wz - 0.83),
@@ -116,7 +122,7 @@ inGate(() => {
   inGateFrame(at, gatehouse)
   buildPassage()
 })
-inCellar(stairwell, dungeon, doorPanel)
+inCellar(stairwell, dungeon, doorPanel, descent, leaf)
 const setWater = ground(compact)
 plants()
 crafts()
@@ -125,10 +131,19 @@ inApproach(() => inGateFrame(at, approach))
 finish()
 const watch = watchRoom(stills)
 const hinge = new T.Group()
-hinge.position.set(door.x, 0, hingeZ)
+const [hx, hz] = jailPoint(door.x, hingeZ)
+hinge.position.set(hx, 0, hz)
 movingPanel.position.copy(hinge.position).negate()
 hinge.add(movingPanel)
 scene.add(hinge)
+const doubleHinges = gatePanels.map((panel, i) => {
+  const pivot = new T.Group()
+  pivot.position.set(gate.x + (2 * i - 1) * gate.half, 0, gate.z)
+  panel.position.copy(pivot.position).negate()
+  pivot.add(panel)
+  scene.add(pivot)
+  return pivot
+})
 halos()
 pollen()
 initUI(setWater)
@@ -152,6 +167,7 @@ function frame(now) {
   last = now
   advance(dt)
   if (advanceDoor(dt)) state.moved = true
+  if (!tour.active && advanceGate(dt)) state.moved = true
   if (advanceWatchDoor(dt)) state.moved = true
   hinge.rotation.y = (-Math.PI / 2) * T.MathUtils.smoothstep(doorState.progress, 0, 1)
   let f = key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown') + state.touchY
@@ -184,6 +200,9 @@ function frame(now) {
     move((a * f + b * r) * speed, (a * r - b * f) * speed)
     walked = Math.hypot(p.x - x, p.z - z)
   }
+  const gateTurn = (Math.PI / 2) * T.MathUtils.smoothstep(doubleDoor.progress, 0, 1)
+  doubleHinges[0].rotation.y = gateTurn
+  doubleHinges[1].rotation.y = -gateTurn
   const previousBob = bob
   bob = walkBob(walked, dt, state.instant || guided)
   state.moved ||= walked > 0 || bob !== previousBob
@@ -223,7 +242,8 @@ function frame(now) {
     camera.layers.enable(5)
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-    const seesStairs = frustum.intersectsBox(entrance)
+    const seesStairs =
+      (p.z > gate.z || Math.abs(p.x - gate.x) < aisle + 1.4) && frustum.intersectsBox(entrance)
     const underground = p.z < -22.5 && !seesStairs
     // Below the stairs there is no direct sunlight. Defer any number of
     // time changes to a single shadow update on the way back out.
@@ -240,7 +260,9 @@ function frame(now) {
     if (seesStreet || (renderer.shadowMap.needsUpdate && p.z > -21)) camera.layers.enable(3)
     else camera.layers.disable(3)
     camera.layers.enable(2)
-    if (p.z >= 0 && p.floor < 1) {
+    // The double door is opaque. No underground batches are needed
+    // while walking the court with both leaves closed.
+    if ((p.z > gate.z && !doubleDoor.progress) || (p.z >= 0 && p.floor < 1)) {
       camera.layers.disable(2)
     } else if (p.z > -21 || (p.z < -22.5 && !renderer.shadowMap.needsUpdate)) {
       if (!seesStairs) {

@@ -1,3 +1,4 @@
+import { jailLocal, jailAngle, jailOrigin } from './descent-plan.js'
 import { halfWidth, halfLength } from './court-plan.js'
 import * as T from 'three'
 import { diffuse } from './diffuse.js'
@@ -219,14 +220,22 @@ export function inApproach(build) {
   }
 }
 export const movingPanel = new T.Group()
-export function inCellar(buildStairs, buildRooms, buildPanel) {
+export const gatePanels = [new T.Group(), new T.Group()]
+const moving = { panel: movingPanel, firstLeaf: gatePanels[0], secondLeaf: gatePanels[1] }
+export function inCellar(buildStairs, buildRooms, buildPanel, buildDescent, buildLeaf) {
   try {
     zone = 'stairwell'
     buildStairs()
+    zone = 'firstLeaf'
+    buildLeaf(-1)
+    zone = 'secondLeaf'
+    buildLeaf(1)
+    zone = 'descent'
+    buildDescent()
     zone = 'cellar'
-    buildRooms()
+    at(jailOrigin[0], 0, jailOrigin[1], jailAngle, buildRooms)
     zone = 'panel'
-    buildPanel()
+    at(jailOrigin[0], 0, jailOrigin[1], jailAngle, buildPanel)
   } finally {
     // Preserve the existing courtyard planting when the cellar changes.
     seed = 2642401869
@@ -248,7 +257,8 @@ export function setDetail(level) {
 // choose the batch. Culling always uses the bounds of ALL its vertices.
 const tiled = new Set(['brick', 'rubble', 'wood', 'iron', 'gold', 'tile', 'leaf', 'blade'])
 function cell(name, x, z) {
-  if (zone === 'cellar') return x > 1.85 ? 1 : 0
+  if (zone === 'cellar') return jailLocal(x, z)[0] > 1.85 ? 1 : 0
+  if (zone === 'descent') return x < -8.7 ? -2 : x < 0.8 ? -1 : 0
   if (!tiled.has(name)) return 0
   if (zone === 'outside') return Math.floor(x / 15) + 10 * Math.floor((z + 8) / 16)
   if (zone === 'approach') return Math.floor(x / 22)
@@ -456,7 +466,11 @@ export function finish() {
         z = b.p[t + 2]
       const recess =
         b.zone === 'approach' ? 0.06 : clamp(max(abs(x) - halfWidth + 0.1, abs(z) - halfLength + 0.1) / 4)
-      const dungeon = z < -21.58 && (b.zone === 'cellar' || abs(x) < 6) && y < 4.3
+      const dungeon =
+        b.zone === 'cellar' ||
+        b.zone === 'panel' ||
+        b.zone === 'descent' ||
+        (b.zone === 'stairwell' && z < -22.12)
       const az = dungeon ? 0.138 : 1 - recess * 0.61
       const child = pow(clamp(1 - abs(y - 0.38) / 0.75), 3)
       let shade = az * (1 - 0.44 * child * recess)
@@ -514,19 +528,20 @@ export function finish() {
     let quick = material
     // The reduced shader expects world-space vertices. Keep the animated
     // door on the regular material so its hinge also works in light mode.
-    if (b.zone !== 'panel' && !['pave', 'flag', 'tile', 'lit', 'glass'].includes(name)) {
+    if (!moving[b.zone] && !['pave', 'flag', 'tile', 'lit', 'glass'].includes(name)) {
       if (!simple.has(material)) simple.set(material, diffuse(material, scene.fog, glow))
       quick = simple.get(material)
     }
     if (b.zone === 'gate') mesh.layers.set(5)
-    if (b.zone === 'stairwell') mesh.layers.set(1)
+    if (b.zone === 'stairwell' || b.zone === 'firstLeaf' || b.zone === 'secondLeaf') mesh.layers.set(1)
     if (b.zone === 'approach') mesh.layers.set(3)
     if (b.zone === 'outside' && ['bark', 'leaf', 'blade', 'grass'].includes(name)) mesh.layers.set(4)
-    if (b.zone === 'cellar' || b.zone === 'panel') mesh.layers.set(2)
+    if (b.zone === 'cellar' || b.zone === 'panel' || b.zone === 'descent') mesh.layers.set(2)
     mesh.name = name
     mesh.castShadow =
       b.zone !== 'cellar' &&
-      b.zone !== 'panel' &&
+      b.zone !== 'descent' &&
+      !moving[b.zone] &&
       !['glass', 'lit', 'shade', 'grass', 'tile', 'flag', 'pave', 'blade', 'gold'].includes(name)
     mesh.receiveShadow = true
     geo.computeBoundingBox()
@@ -537,7 +552,7 @@ export function finish() {
     const layer = mesh.layers.mask
     lods.push({ mesh, full: geo, balanced, lite, material, quick, bounds, layer, zone: b.zone })
     mesh.matrixAutoUpdate = false
-    if (b.zone === 'panel') movingPanel.add(mesh)
+    if (moving[b.zone]) moving[b.zone].add(mesh)
     else scene.add(mesh)
     batches.delete(key)
   }

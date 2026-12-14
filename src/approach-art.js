@@ -12,6 +12,8 @@ import {
   wings,
   supports,
 } from './court-plan.js'
+import { descentMarkup } from './descent-art.js'
+import { gate, axis, jailOrigin, jailAngle, junction } from './descent-plan.js'
 import { planMarkup } from './cellar-art.js'
 import { room as watch, counters } from './watch-plan.js'
 import {
@@ -162,7 +164,7 @@ export function galleryMarkup(level, overview = false) {
       rect(-bridge, z - rz - run, 2 * bridge, 2 * (rz + run), '#88785e') +
       rect(-rx - run, z - bridge, 2 * (rx + run), 2 * bridge, '#88785e') +
       rect(-deckX, z - deckZ, 2 * deckX, 2 * deckZ, '#b09a73')
-    g += rect(-1.45, -23.45, 2.9, 1.5, '#8a7955') + cornerMarkup()
+    g += rect(axis - gate.half, gate.z - 1.37, 2 * gate.half, 1.5, '#8a7955') + cornerMarkup()
     g += rect(watch.x - watch.half, watch.front, 2 * watch.half, watch.depth, '#415654')
     g += rect(watch.x - watch.opening / 2, watch.front - 0.4, watch.opening, 0.7, '#415654', 'none')
     for (const desk of counters)
@@ -183,15 +185,16 @@ export function overviewMarkup(opened = false, print = false) {
   const points = path.map((pair) => pair.map((n) => +n.toFixed(3))).join(' ')
   return `<g transform="${gateTransform}">${exteriorMarkup(true)}</g>
       ${galleryMarkup(1, true)}
-      ${planMarkup(false, opened, true)}
+      ${descentMarkup(true)}
+      <g transform="translate(${jailOrigin.join(' ')}) rotate(${(-jailAngle * 180) / Math.PI})">${planMarkup(false, opened, true)}</g>
       <polyline points="${points}" fill="none" stroke="#41311d" stroke-width="${print ? 0.55 : 1.18}"/>
       <polyline points="${points}" fill="none" stroke="#ffcf82" stroke-width="${print ? 0.33 : 0.77}" stroke-dasharray="${print ? '.54 .68' : '.87 1.21'}"/>
       <g fill="#ffe1a6" stroke="#312a1d" stroke-width=".08">
-        <path d="M-.82 -42L1.25 -43.2 -.82 -44.4 -.37 -43.2Z"/>
-        <path d="M-1.1 -33L0 -35 1.1 -33 0 -33.4Z"/>
+        <path d="M1 -1.1L-1 0 1 1.1 .6 0Z" transform="translate(-10 ${junction})"/>
+        <path d="M-1.1 0L0 -2 1.1 0 0 -.4Z" transform="translate(${axis} -26)"/>
         <path d="M-1.1 0L0 -2 1.1 0 0 -.4Z" transform="translate(${galleryX} 0)"/>
         <path d="M-1.1 -1.1L1.1 0 -1.1 1.1 -.7 0Z" transform="translate(0 ${galleryZ})"/>
         <path d="M1 -1.1L-1 0 1 1.1 .6 0Z" transform="translate(7 ${-galleryZ})"/>
         <path d="M0 -1.3L1.1 .85 0 .48 -1.1 .85Z" transform="translate(${roadX} ${roadZ}) rotate(${-gateDegrees})"/>
-      </g>${print ? '' : northMark(-51, -39, 2.44)}`
+      </g>${print ? '' : northMark(22, -40, 2.44)}`
 }

@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#191713" />
     <link rel="icon" href="./crest.svg" />
     <title>シャキ城 ─ SHAKI CASTLE</title>
-    <script type="module" crossorigin src="./assets/index-BfKOGRNo.js"></script>
+    <script type="module" crossorigin src="./assets/index-BespRbET.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/three-Py3QOczj.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-C_vR6ayn.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-Cpa88D2g.css">
   </head>
   <body>
     <svg id="icons" xmlns="http://www.w3.org/2000/svg" style="display: none">
@@ -151,7 +151,7 @@
         <div id="floors">
           <button data-floor="4">全体</button><button data-floor="3">城外</button
           ><button data-floor="1">一階</button> <button data-floor="2">二階</button
-          ><button data-floor="0">地下</button>
+          ><button data-floor="5">地下道</button><button data-floor="0">地下牢</button>
         </div>
         <div id="mapBody">
           <div id="drawing"></div>
@@ -164,13 +164,16 @@
           坂道の右手に井戸があります。石段を上り、南西の角にある大門のくぐり戸から入ります。<br />坂道から門までの距離は推定です。
         </p>
         <p class="note" id="insideNote" hidden>
-          中庭へ抜けて右の一段を上がると南側回廊です。右手の最初の扉が監視室です。地下へは点線に沿って南東、北東の角を左折します。
+          中庭へ抜けて右の一段を上がると南側回廊です。右手の最初の扉が監視室です。南東、北東の角で左折すると北側回廊の両開き扉に着きます。
         </p>
         <p class="note" id="upperNote" hidden>
           北側の大木の間に一階へ下りる石段があります。中庭の水盤は「？」の設定で水を張れます。
         </p>
+        <p class="note" id="descentNote" hidden>
+          柱を4本過ぎて左の階段へ。踊り場の左に小部屋があります。階段下の暗い道は緩く右へ曲がります。突き当たりを左折すると、右手に牢屋の扉があります。
+        </p>
         <p class="note" id="cellarNote" hidden>
-          通路の右手にある扉から入ると、左に牢が5室、右に看守の机と椅子があります。<br />
+          左折後の進行方向を上にした図です。右手の扉を開けると、左に牢が5室、右に看守の机と椅子があります。<br />
           牢の総数や和田の牢の位置、奥の部屋への経路は推定です。
         </p>
       </div>
@@ -186,7 +189,9 @@
           <span>画質</span>
           <div id="quality" role="group" aria-label="画質">
             <button data-quality="light" aria-pressed="false">軽量</button>
-            <button data-quality="auto" title="端末に合わせて画質を固定します" aria-pressed="true">自動</button>
+            <button data-quality="auto" title="端末に合わせて画質を固定します" aria-pressed="true">
+              自動
+            </button>
             <button data-quality="high" aria-pressed="false">高画質</button>
           </div>
         </div>
@@ -205,6 +210,8 @@
           <dd>見取り図から移動（M）</dd>
           <dt>自動歩行</dt>
           <dd>城外で「自動で地下牢へ」を押すと、扉まで歩きます。移動や見回す操作で止まります。</dd>
+          <dt>地下への入口</dt>
+          <dd>北側回廊の両開き扉を E か画面のボタンで開けます。柱廊を抜け、左の階段を下ります。</dd>
           <dt>地下牢の扉</dt>
           <dd>扉に近づいて F で覗き、E で開閉。画面のボタンでも操作できます。</dd>
           <dt>監視室</dt>

@@ -1,8 +1,9 @@
-import { at, box, face, post, floor, grid, rand, PI, lamps, world } from './build.js'
-import { lamp, arch, low, step } from './court.js'
+import { at, box, face, post, grid, rand, PI, lamps, world } from './build.js'
+import { elbowX, elbowZ, levels, tunnelHalf } from './descent-plan.js'
+import { lamp, arch, low } from './court.js'
 import { cells, chair, chamber, desk, door, hall, jambs, passage, rooms, seat, walls } from './cellar-plan.js'
 
-export const jailY = low - 4.35
+export const jailY = low - levels[2]
 const sides = [-1, 1]
 const ceiling = 3.76
 
@@ -193,16 +194,22 @@ function rearRoom() {
   woodenChair(chair, -1.91)
 }
 
-// A continuous vaulted approach. The entrance is in the right wall, well
-// past the last tread. The lintel and jambs stay in the fixed room batch.
+// The dark final run ends in a small pool of light at the peephole.
 function corridor() {
-  at(0, 0, passage.z, 0, () => arch(1.45, 2.02, 1.41, ceiling, passage.d, 'brick', 0.58, 0))
-  for (const z of [-30.88, -34.5, -38.1, -41.65, -44.75]) {
-    at(0, 0, z, 0, () => arch(1.33, 1.98, 1.25, 3.52, 0.31, 'wall', 0.92, 0.15, 'blocks'))
-    for (const s of sides) box('blocks', s * 1.413, 1, z, 0.216, 2, 0.31, 0.74, 0.41)
+  for (const z of [elbowZ - 1.17, -37.55, -40.18, -44.9]) {
+    at(elbowX, 0, z, 0, () => arch(0.66, 1.94, 0.43, 3.76, 0.19, 'wall', 0.53, 0.083, 'blocks'))
   }
-  for (const z of [-32.7, -39.96, -44.94]) at(-1.055, 0, z, PI / 2, () => lamp(0, 1.94, 0, 0.91, 2.42, true))
-  for (const z of [-36.25, -41.73]) at(0.96, 0, z, -PI / 2, () => lamp(0, 2.04, 0, 0.96, 2.09, true))
+  // The transverse incoming vault opens into a square turning bay.
+  const start = elbowZ - tunnelHalf,
+    end = passage.z - passage.d / 2
+  at(elbowX, 0, (start + end) / 2, 0, () =>
+    arch(tunnelHalf + 0.005, 2.03, 0.51, ceiling, start - end, 'brick', 0.42, 0),
+  )
+  at(elbowX - tunnelHalf - 0.16, 0, elbowZ, PI / 2, () =>
+    arch(tunnelHalf, 1.745, 0.473, ceiling, 0.32, 'blocks', 0.34, 0.061, 'brick'),
+  )
+  box('brick', passage.x, 2.618, elbowZ, passage.w + 0.16, 0.22, 2 * tunnelHalf + 0.035, 0.37, 0.38)
+  at(0.26, 2.01, -42.1, PI / 2, () => lamp(0, 0, 0, 0.55, 1.17, true))
   at(door.x, 0, door.z, -PI / 2, () => {
     box('wall', 0, 3.12, 0, door.d, 1.28, 0.32, 0.85, 0.45)
     box('blocks', 0, 2.59, 0, door.d + 0.5, 0.295, 0.5, 0.91, 0.35)
@@ -239,43 +246,12 @@ export function doorPanel() {
   })
 }
 
-export function stairwell() {
-  // Landing opens directly from the middle of the north arcade.
-  at(0, low, -21.9, 0, () => {
-    arch(1.39, 1.76, 1.22, step, 0.52, 'rubble', 0.86, 0.224, 'blocks')
-    for (let s of sides) box('rubble', s * 1.695, step / 2, 0, 0.61, step, 0.52, 0.95, 0.52)
-    for (let s of sides) lamp(s * 1.99, 1.84, 0.53, 0.92, 1.85, true)
-    box('wood', 0, 3.252, 0.318, 1.51, 0.253, 0.108)
-    floor('flag', 0, 0, -0.11, 2.9, 0.52)
-  })
-  for (let i = 0; i < 25; i++) {
-    const h = low - (i + 1) * 0.174
-    const z = -22.15 - (i + 0.5) * 0.31
-    box('blocks', 0, h - 0.143, z, 2.94, 0.28, 0.317, 0.95, 0.52)
-    box('rock', 0, h - 0.037, z + 0.14, 2.88, 0.069, 0.051, 0.74)
-  }
-  for (let s of sides) {
-    box('wall', 1.595 * s, 0, -26.48, 0.308, 8.23, 8.95, 0.63, 0.47)
-    for (let i = 0; i < 3; i++) {
-      const z = -23.45 - 2.59 * i,
-        y = 2.02 - 1.45 * i
-      at(1.12 * s, y, z, (-s * PI) / 2, () => lamp(0, 0, 0, 0.75, 1.36, true))
-    }
-  }
-  for (let i = 0; i < 6; i++) {
-    const z = -22.86 - i * 1.36
-    at(0, low - 0.76 * i, z, 0, () => {
-      arch(1.45, 1.95, 1.41, 4.27, 1.37, 'brick', 0.61, 0.143)
-      box('wall', 0, 4.36, 0, 3.17, 0.29, 1.47)
-    })
-  }
-}
-
 export function dungeon() {
   at(0, jailY, 0, 0, () => {
     for (const r of rooms) {
       stoneFloor(r)
-      if (!cells.includes(r)) box('brick', r.x, ceiling + 0.11, r.z, r.w, 0.22, r.d, 0.62, 0.75)
+      if (r !== passage && !cells.includes(r))
+        box('brick', r.x, ceiling + 0.11, r.z, r.w, 0.22, r.d, 0.62, 0.75)
     }
     for (const { x, z, w, d } of walls) {
       box('wall', x, ceiling / 2, z, w, ceiling, d, 0.86, 0.51)

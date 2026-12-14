@@ -1,6 +1,7 @@
 import { rooms, cells, chamber, walls, jambs, route, door, openDoor, desk, seat } from './cellar-plan.js'
 
-export const basementView = { w: 32, h: 32, cx: 12.3, cz: -36 }
+import { jailAngle } from './descent-plan.js'
+export const basementView = { w: 32, h: 23, cx: 12.3, cz: -40.6 }
 
 // The in-game plan and print sheet share the same metric coordinates.
 export function planMarkup(print = false, opened = false, overview = false) {
@@ -15,9 +16,9 @@ export function planMarkup(print = false, opened = false, overview = false) {
     const color = r === chamber ? '#654337' : r.wada ? '#80572f' : cells.includes(r) ? '#353a3b' : '#484332'
     g += box(r, color)
   }
-  g += '<path d="M-1.45 -30 H1.45 V-22.15 H-1.45Z" fill="#393831"/>'
-  for (let i = 0; i < 25; i++) g += box({ x: 0, z: -22.15 - (i + 0.5) * 0.31, w: 2.72, d: 0.056 }, '#a49376')
-  for (const x of [-1.5, 1.5]) g += box({ x, z: -26, w: 0.25, d: 7.9 }, wall)
+  if (!overview)
+    g +=
+      '<path d="M-3 -33.8H.68" stroke="#393831" stroke-width="1.32"/><path d="M-3 -33.8H.78" stroke="#ffcd76" stroke-width=".15" stroke-dasharray=".32 .39"/>'
   for (const r of walls) g += box(r, wall)
   for (const r of jambs) g += box(r, '#ddc8a1')
   for (const { bars } of cells) {
@@ -27,18 +28,20 @@ export function planMarkup(print = false, opened = false, overview = false) {
   const [endX, endZ] = route.at(-1)
   g += `<polyline points="${route.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#ffcd76" stroke-width=".145" stroke-linecap="round" stroke-dasharray=".32 .39"/>
     <path transform="translate(${endX} ${endZ})" d="M.5 0L-.22 -.38 -.06 0 -.22 .38Z" fill="#ffcd76"/>
-    <path d="M0 -28.8V-23.5m-.42-.61L0 -23.5l.42-.61" stroke="#fff1cf" stroke-width=".15" fill="none"/>
+
     <path d="M1.6 -44.1A1.8 1.8 0 0 1 3.4 -42.3" fill="none" stroke="#ffda95" stroke-width=".067" stroke-dasharray=".2 .17"/>`
   g += box(opened ? openDoor : door, '#ffad55')
   g += box(desk, '#d4a76b') + box(seat, '#dfc898')
   g +=
     '<path d="M6.33 -41.55v-.72h.81v.72M5.85 -40.55h.62m.5 -.1h.45" fill="none" stroke="#765334" stroke-width=".1"/>'
   if (overview) return g + '</g>'
-  g += '<path d="M0 -49.35l.65 1.98-.65-.36-.65.36Z" fill="#edcd8d"/>'
-  g += label(0, -49.66, 'N', 0.86) + label(0, -20.92, '一階へ', 0.93)
+  // The detail is intentionally aligned with the final approach.
+  const angle = (jailAngle * 180) / Math.PI
+  g += `<g transform="translate(-1.74 -48.7) rotate(${angle})"><path d="M0 -1.18L.62 .86 0 .52 -.62 .86Z" fill="#edcd8d"/></g>`
+  g += label(-1.74 + Math.sin(jailAngle) * 1.78, -48.38 - Math.cos(jailAngle) * 1.78, 'N', 0.86)
+  g += label(-1.96, -32.27, '左折', 0.87) + label(6.71, -32.18, '暗い通路から', 1)
   g +=
-    '<path d="M1.9 -26.3H4 M1.9 -32.4H4 M1.6 -42.3L3.52 -35.68H6.09 M7 -40.72L9 -38.05H11" stroke="#d5b881" stroke-width=".072" fill="none"/>'
-  g += label(5.64, -25.97, '階段') + label(6.12, -32.02, '地下通路')
+    '<path d="M.26 -32.94L1.85 -32.4H3.3 M1.6 -42.3L3.52 -35.68H6.09 M7 -40.72L9 -38.05H11" stroke="#d5b881" stroke-width=".072" fill="none"/>'
   g += label(10.28, -35.3, '覗き穴付きの扉', 1.04, '#ffcf8a')
   g += label(15.24, -37.71, '看守の机と椅子', 1.04)
   for (const [i, c] of cells.entries()) {
@@ -53,9 +56,6 @@ export function planMarkup(print = false, opened = false, overview = false) {
   } else {
     g += label(13.36, -44.7, '地下牢', 1.06)
     g += label(23.3, -45.18, '拷問室', 0.97)
-    g += label(20.31, -30.39, '扉の前で', 1.06, '#dfc793')
-    g += label(20.31, -28.31, '「覗く」で室内を見る', 1.08)
-    g += label(20.31, -26.47, '「扉を開ける」で入室', 1.08)
   }
   return g + '</g>'
 }

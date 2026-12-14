@@ -1,3 +1,4 @@
+import { jailPoint } from '../src/descent-plan.js'
 import assert from 'node:assert/strict'
 import { Box3, Frustum, Mesh, PerspectiveCamera, Vector3, Matrix4 } from 'three'
 import { createQuality } from '../src/quality.js'
@@ -54,8 +55,11 @@ assert.deepEqual(check(eye, through, arch, true), [true, true])
 assert.deepEqual(check(eye, at(worldPoint(0, hall.z + 2), 1.9), arch), [false, false])
 assert.deepEqual(check(eye, through, arch), [true, false])
 assert.deepEqual(check(at(worldPoint(0, passage.archDepth - 0.5), 1.6), through, arch), [true, true])
-const jail = [batch(at([4, door.z], -2.35), 'cellar'), batch(at([4, door.z - 4], -2.35), 'cellar')]
-const toward = at([2, door.z], -2.35)
-assert.deepEqual(check(at([-0.79, door.z], -2.35), toward, jail), [true, false])
-assert.deepEqual(check(at([door.x - 0.395, door.z], -2.35), toward, jail), [true, true])
+const jail = [
+  batch(at(jailPoint(4, door.z), -2.35), 'cellar'),
+  batch(at(jailPoint(4, door.z - 4), -2.35), 'cellar'),
+]
+const toward = at(jailPoint(2, door.z), -2.35)
+assert.deepEqual(check(at(jailPoint(0.42, door.z), -2.35), toward, jail), [true, false])
+assert.deepEqual(check(at(jailPoint(door.x - 0.395, door.z), -2.35), toward, jail), [true, true])
 console.log('Arch, reflection, offscreen shadow casters, door and peephole visibility passed.')

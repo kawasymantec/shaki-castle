@@ -2,6 +2,7 @@ import { room as watch } from '../src/watch-plan.js'
 import { pool } from '../src/court-plan.js'
 import { overviewMarkup } from '../src/approach-art.js'
 import { basin, path, well, wicket, worldPoint } from '../src/approach-plan.js'
+import { axis, gate, jailPoint } from '../src/descent-plan.js'
 import { door } from '../src/cellar-plan.js'
 
 // Keep the street, ground floor and cellar at one scale and bearing.
@@ -28,7 +29,7 @@ export function routeSheet() {
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" viewBox="0 0 1080 1500" width="1080" height="1500" role="img" aria-labelledby="title desc">
   <title id="title">シャキ城　村から地下牢までの推定経路</title>
-  <desc id="desc">左下の坂を上って南西の大門を通り、ドーム天井の広間で水盤を回り、木の天井の下を進みます。吊り灯の先で右の一段を上がり、一階の回廊へ。中庭を左手に見ながら南、東、北の回廊を通って階段へ。階段下の通路の右手に牢屋の扉があります。</desc>
+  <desc id="desc">左下の坂を上って南西の大門を通り、ドーム天井の広間で水盤を回り、木の天井の下を進みます。吊り灯の先で右の一段を上がり、一階の回廊へ。中庭を左手に見ながら南、東、北の回廊を通って両開き扉へ。柱廊の先で左の階段を下り、狭い通路を緩く右へ。突き当たりで左折すると右手に牢屋の扉があります。</desc>
   <defs>
     <radialGradient id="bg" cx=".48" cy=".41" r=".68"><stop stop-color="#353329"/><stop offset="1" stop-color="#141610"/></radialGradient>
     <pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse" x="36" y="20">
@@ -55,14 +56,13 @@ export function routeSheet() {
     ${leader([0, -4], 464, 729, '中庭の小道', 'end')}
     ${leader([0, pool.z], 909, 777, '石のテラス')}
     ${leader([0, -14], 885, 529, '二階への石段')}
-    ${leader([door.x, door.z], 559, 243, '牢屋の扉', 'end')}
-    ${leader([0, -31.4], 559, 368, '地下通路', 'end')}
-    ${leader([0, -24.6], 838, 416, '地下への階段')}
-    ${caption(80, 206, '03', '地下牢', [
-      '階段を下りて通路を直進。',
-      '右手の扉の覗き穴から、左側に',
-      '牢の格子、右側に看守の机と',
-      '椅子が見えます。',
+    ${leader(jailPoint(door.x, door.z), 540, 435, '牢屋の扉')}
+    ${leader([axis, -26.5], 853, 413, '柱廊')}
+    ${leader([axis, gate.z], 859, 455, '両開き扉')}
+    ${caption(369, 180, '03', '地下牢への道', [
+      '柱を4本過ぎたら左の階段へ。',
+      '踊り場を経て暗い道を緩く右へ。',
+      '突き当たりを左折して右の扉へ。',
     ])}
     ${caption(80, 540, '02', '一階の回廊', [
       '吊り灯の先、右の一段を上がります。',

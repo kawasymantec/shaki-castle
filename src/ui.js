@@ -7,7 +7,9 @@ import {
   overviewMarkup,
 } from './approach-art.js'
 import { well, street, localPoint, corner } from './approach-plan.js'
+import { gateSide, gateClear, doubleDoor, toggleGate, gate, jailLocal, jailAngle } from './descent-plan.js'
 import { roomAt, chamber, cells, door } from './cellar-plan.js'
+import { descentView, descentMarkup } from './descent-art.js'
 import { basementView, planMarkup } from './cellar-art.js'
 import {
   byWatchDoor,
@@ -25,11 +27,13 @@ import {
   passageView,
   watchEntrance,
   watchViews,
+  descentDetails,
   places,
   player,
   placeName,
   teleport,
   byDoor,
+  outsideCell,
   atPeephole,
   peek,
   toggleDoor,
@@ -97,20 +101,21 @@ export function updateHud() {
     icon('#tourBtn', tour.active ? 'pause' : 'play')
   }
   const watch = byWatchDoor(player)
-  const panel = watch ? watchDoor : doorState
-  const showDoor = !tour.active && (watch || byDoor()) && panel.progress === Number(panel.open)
+  const paired = gateSide(player) && (!doubleDoor.open || player.z > gate.z || Math.cos(player.yaw) < -0.05)
+  const panel = watch ? watchDoor : paired ? doubleDoor : doorState
+  const showDoor = !tour.active && (watch || paired || byDoor()) && panel.progress === Number(panel.open)
   $('#doorActions').hidden = !showDoor
   if (showDoor) {
     dismiss()
-    $('#peek').hidden = watch || doorState.open || player.x > door.x
+    $('#peek').hidden = watch || paired || doorState.open || !outsideCell()
     const peekLabel = atPeephole() ? '離れる' : '覗く'
     if ($('#peek span').textContent !== peekLabel) $('#peek span').textContent = peekLabel
-    const blocked = watch && inDoorSwing(player.x, player.z)
+    const blocked = paired ? !gateClear(player.z) : watch && inDoorSwing(player.x, player.z)
     $('#openDoor').disabled = blocked
     $('#openDoor kbd').hidden = blocked
     const text = blocked
       ? '扉から少し離れてください'
-      : (watch ? '監視室の扉を' : '扉を') + (panel.open ? '閉じる' : '開ける')
+      : (watch ? '監視室の扉を' : paired ? '両開き扉を' : '扉を') + (panel.open ? '閉じる' : '開ける')
     if ($('#openDoor span').textContent !== text) $('#openDoor span').textContent = text
   }
   if (lastYaw === player.yaw) return
@@ -124,7 +129,7 @@ export function updateHud() {
 }
 
 function destination(id) {
-  const view = watchViews.find((d) => d.id === id)
+  const view = [...watchViews, ...descentDetails].find((d) => d.id === id)
   if (view) return view
   if (id === 'watchdoor') return watchEntrance
   if (id === 'passage') return passageView
@@ -142,30 +147,45 @@ function floorPlan(level) {
   all('#floors button').forEach((b) => b.classList.toggle('selected', +b.dataset.floor === level))
   const cellar = level === 0
   const exterior = level === 3
-  const views = [basementView, courtView, { w: 38, h: 51, cx: 0, cz: 0 }, entranceView, overviewView]
+  const views = [
+    basementView,
+    courtView,
+    { w: 38, h: 51, cx: 0, cz: 0 },
+    entranceView,
+    overviewView,
+    descentView,
+  ]
   const { w, h, cx, cz } = views[level]
   $('#overviewNote').hidden = !overview
-  map.classList.toggle('cellar', cellar)
+  map.classList.toggle('cellar', cellar || level === 5)
   map.classList.toggle('exterior', exterior)
+  map.classList.toggle('descent', level === 5)
   $('#map h2').textContent = [
     '地下牢の推定図',
     '城内見取り図',
     '城内見取り図',
     '城門への道',
     '村から地下牢へ',
+    '地下への道順',
   ][level]
   $('#outsideNote').hidden = !exterior
   $('#insideNote').hidden = level !== 1
   $('#upperNote').hidden = level !== 2
+  $('#descentNote').hidden = level !== 5
   $('#cellarNote').hidden = !cellar
   let g
   if (overview) g = overviewMarkup(doorState.open)
   else if (exterior) g = exteriorMarkup()
   else if (cellar) g = planMarkup(false, doorState.open)
+  else if (level === 5) g = descentMarkup()
   else g = galleryMarkup(level)
   const here = overview || currentLevel() === level
-  const [px, pz] = exterior ? localPoint(player.x, player.z) : [player.x, player.z]
-  const yaw = player.yaw + (exterior ? corner.angle : 0)
+  const [px, pz] = exterior
+    ? localPoint(player.x, player.z)
+    : cellar
+      ? jailLocal(player.x, player.z)
+      : [player.x, player.z]
+  const yaw = player.yaw + (exterior ? corner.angle : cellar ? jailAngle : 0)
   const marker = here
     ? '<g transform="translate(' +
       px +
@@ -174,7 +194,7 @@ function floorPlan(level) {
       ') rotate(' +
       (yaw * 180) / PI +
       ') scale(' +
-      w / (cellar ? 57 : 44) +
+      w / (cellar || level === 5 ? 57 : 44) +
       ')"><path d="M0 -3.3 L1.6 0 H-1.6Z" fill="#94dcff" stroke="none"/><circle r="1.15" fill="#62bcfb" stroke="white" stroke-width=".28"/></g>'
     : ''
   let pins = '',
@@ -183,11 +203,15 @@ function floorPlan(level) {
     const attr = 'data-to="' + d.id + '"'
     // Centre each room number inside the room, clear of its doorway.
     // The arrow always follows the exact position and bearing of the camera.
-    const room = cellar && roomAt(d.x, d.z)
-    const pin = d.id === 'well' ? well : cells.includes(room) || room === chamber ? room : d
-    const [pinX, pinZ] = exterior && pin !== well ? localPoint(pin.x, pin.z) : [pin.x, pin.z]
-    const x = pinX + (d.id === 'door' ? 0.79 : d.id === 'jail' ? 1.26 : pin === chamber ? 0.82 : 0),
-      z = pinZ
+    const [u, v] = cellar ? jailLocal(d.x, d.z) : [d.x, d.z]
+    const room = cellar && roomAt(u, v)
+    let [x, z] = [u, v]
+    if (exterior) [x, z] = d.id === 'well' ? [well.x, well.z] : localPoint(u, v)
+    else if (cellar) {
+      if (cells.includes(room) || room === chamber) [x, z] = [room.x, room.z]
+      if (d.id === 'door') x = door.x
+      if (d.id === 'jail') x += 1.81
+    } else if (level === 5 && d.pin) [x, z] = d.pin
     const left = 50 + 100 * ((x - cx) / w),
       top = 50 + (100 * (z - cz)) / h
     const close =
@@ -237,11 +261,13 @@ function floorPlan(level) {
     (level === 2
       ? ''
       : '<div class="legend route">' + (cellar ? '奥への道順' : '地下牢への道順') + '</div>') +
-    (overview ? '<button id="fromVillage">村から自動で歩く</button>' : '')
-  if (overview)
+    (overview || level === 5
+      ? '<button id="fromVillage">' + (overview ? '村' : '両開き扉') + 'から自動で歩く</button>'
+      : '')
+  if (overview || level === 5)
     $('#fromVillage').onclick = () => {
       map.close()
-      startTour(true)
+      startTour(overview, !overview)
       state.instant = state.moved = true
       dismiss()
     }
@@ -317,7 +343,10 @@ export function initUI(setWater) {
     $('#scene').focus()
   }
   $('#openDoor').onclick = () => {
-    if (!(byWatchDoor(player) ? toggleWatchDoor(player) : toggleDoor())) return
+    if (
+      !(byWatchDoor(player) ? toggleWatchDoor(player) : gateSide(player) ? toggleGate(player) : toggleDoor())
+    )
+      return
     reset()
     state.moved = true
     $('#scene').focus()
@@ -441,6 +470,8 @@ export function initUI(setWater) {
     const hash = location.hash.slice(1)
     const links = new Map([
       ['tour', 'village'],
+      ['descent', 'stairs'],
+      ['descent-map', 'fork'],
       ['entry-map', 'entrance'],
       ['route-map', 'village'],
       ['cellar-map', 'corridor'],
@@ -452,14 +483,14 @@ export function initUI(setWater) {
     if (guide.open) guide.close()
     if (map.open) map.close()
     reset()
-    if (hash === 'tour') {
-      startTour(true)
+    if (hash === 'tour' || hash === 'descent') {
+      startTour(hash === 'tour', hash === 'descent')
       dismiss()
     } else teleport(place)
     if (hash === 'peek') peek()
     state.moved = state.instant = true
     if (hash === 'route-map') openMap(4)
-    else if (hash === 'entry-map' || hash === 'cellar-map') openMap()
+    else if (hash === 'entry-map' || hash === 'cellar-map' || hash === 'descent-map') openMap()
   }
   window.addEventListener('hashchange', followLink)
   followLink()

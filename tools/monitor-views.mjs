@@ -5,6 +5,11 @@ import { createServer } from 'vite'
 import { writeFileSync } from 'node:fs'
 import { worldPoint } from '../src/approach-plan.js'
 
+import { axis, gate, junction, jailPoint } from '../src/descent-plan.js'
+function prison(x, y, z) {
+  const [gx, gz] = jailPoint(x, z)
+  return [gx, y, gz]
+}
 function street(u, y, d) {
   const [x, z] = worldPoint(u, d)
   return [x, y, z]
@@ -17,8 +22,8 @@ const views = [
   ['NORTH', [0.56, 3.32, -6.83], [0, 1.68, -14.41]],
   ['HALL', street(-1.89, 3.69, 28.22), street(0.5, 0.95, 24.9)],
   ['ARCADE', [11.79, 2.53, 16.32], [11.92, 1.32, 8.46]],
-  ['PASSAGE', [-0.58, -1.48, -30.7], [0.26, -2.94, -36.7]],
-  ['CELLS', [2.28, -1.65, -43.95], [8.5, -2.74, -43.55]],
+  ['PASSAGE', [axis, 2.53, gate.z - 0.955], [axis, 1.43, junction]],
+  ['CELLS', prison(2.28, -1.65, -43.95), prison(8.5, -2.74, -43.55)],
 ]
 
 const server = await createServer({ server: { host: '127.0.0.1', open: false } })

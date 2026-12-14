@@ -1,11 +1,13 @@
-// Metres. Descending heads north (-Z). Entering the room heads east (+X),
-// so cells line the left (north) wall and the watch desk faces the right wall.
+import { elbowX, elbowZ, tunnelHalf } from './descent-plan.js'
+
+// Prison coordinates stay aligned with the grilles. jailPoint() turns
+// this drawing into the global frame at the final left turn.
 const rect = (x, z, w, d) => ({ x, z, w, d })
 const room = (x1, z1, x2, z2, title) => ({
   ...rect((x1 + x2) / 2, (z1 + z2) / 2, x2 - x1, z2 - z1),
   title,
 })
-export const passage = room(-1.6, -46.4, 1.6, -29.9, '地下通路')
+export const passage = room(elbowX - tunnelHalf - 0.16, -45.45, 1.6, elbowZ + tunnelHalf + 0.16, '地下通路')
 export const hall = room(1.6, -46.4, 19.6, -40, '地下牢')
 export const chamber = room(19.6, -46.4, 26.4, -40, '拷問室')
 export const door = rect(1.6, -43.2, 0.18, 1.8)
@@ -37,10 +39,11 @@ const wide = (x1, x2, z) => rect((x1 + x2) / 2, z, x2 - x1, 0.32)
 const deep = (x, z1, z2) => rect(x, (z1 + z2) / 2, 0.32, z2 - z1)
 export const jambs = Array.from({ length: 6 }, (_, i) => rect(1.6 + i * 3.6, -46.4, 0.48, 0.5))
 export const walls = [
-  deep(-1.6, -46.4, -29.9),
-  wide(-1.76, 1.6, -46.4),
+  deep(elbowX - tunnelHalf - 0.16, -45.45, elbowZ - tunnelHalf),
+  wide(-0.2, 1.6, -45.45),
+  wide(-0.2, 1.76, elbowZ + tunnelHalf + 0.16),
   deep(door.x, -46.4, door.z - door.d / 2),
-  deep(door.x, hingeZ, -29.9),
+  deep(door.x, hingeZ, elbowZ + tunnelHalf + 0.16),
   ...jambs.map((j) => deep(j.x, -50, -46.4)),
   wide(1.44, 19.76, -50),
   wide(1.6, 26.56, -40),
@@ -51,7 +54,7 @@ export const walls = [
 ]
 export const barriers = [...walls, ...jambs, ...cells.map((c) => c.bars), desk, seat, chair]
 export const route = [
-  [0, -30.55],
-  [0, door.z],
+  [elbowX, elbowZ],
+  [elbowX, door.z],
   [21.43, door.z],
 ]

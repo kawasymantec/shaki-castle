@@ -14,6 +14,31 @@ import {
   localPoint,
   worldPoint,
 } from './approach-plan.js'
+import {
+  levels,
+  axis,
+  gate,
+  gateSide,
+  doubleDoor,
+  advanceGate,
+  depthBelow,
+  descentName,
+  junction,
+  landing,
+  foot,
+  sideRoom,
+  front,
+  farWalk,
+  eastEnd,
+  tunnel,
+  jailPoint,
+  jailLocal,
+  jailAngle,
+  elbowX,
+  elbowZ,
+  inPrison,
+  turn,
+} from './descent-plan.js'
 import { barriers, roomAt, door, openDoor } from './cellar-plan.js'
 import { clamp, min, max, abs, PI, cos, sin } from './build.js'
 import { low, high } from './court.js'
@@ -25,6 +50,7 @@ import {
   halfWidth,
   halfLength,
   galleryX,
+  galleryZ,
   pool,
   lawn,
   insetAt,
@@ -77,6 +103,96 @@ export const watchViews = [
     pitch: -0.56,
   },
 ]
+function prisonView(id, title, x, z, yaw, pitch) {
+  const [wx, wz] = jailPoint(x, z)
+  return { id, title, level: 0, x: wx, z: wz, yaw: yaw - jailAngle, pitch }
+}
+export const descentViews = [
+  {
+    id: 'fork',
+    pin: [axis, junction],
+    level: 5,
+    title: '柱廊の分岐',
+    x: axis,
+    z: junction + 2.04,
+    yaw: 0,
+    pitch: -0.212,
+  },
+  {
+    id: 'landing',
+    pin: [landing, junction - 0.31],
+    level: 5,
+    title: '踊り場',
+    x: landing,
+    z: junction,
+    yaw: -2.328,
+    pitch: -0.19,
+  },
+  {
+    id: 'side-room',
+    pin: [landing, sideRoom.z + 0.64],
+    level: 5,
+    title: '踊り場の小部屋',
+    x: sideRoom.x,
+    z: sideRoom.z - 0.58,
+    yaw: PI - 0.39,
+    pitch: -0.13,
+  },
+  {
+    id: 'dead-end',
+    pin: [eastEnd - 1.7, junction],
+    level: 5,
+    title: '右の袋小路',
+    x: axis + 2.48,
+    z: junction,
+    yaw: PI / 2,
+    pitch: -0.095,
+  },
+  {
+    id: 'ahead',
+    pin: [front.x - 0.32, front.end + 3.79],
+    level: 5,
+    title: '正面の階段',
+    x: front.x,
+    z: junction,
+    yaw: 0.144,
+    pitch: -0.38,
+  },
+  {
+    id: 'beyond',
+    pin: [farWalk.x + 0.37, farWalk.end + 2],
+    level: 5,
+    title: '階段脇の通路',
+    x: farWalk.x,
+    z: junction,
+    yaw: 0,
+    pitch: -0.144,
+  },
+  { id: 'dark', level: 5, title: '暗い地下通路', x: foot - 1.04, z: junction, yaw: -PI / 2, pitch: -0.111 },
+  {
+    id: 'bend',
+    pin: tunnel[5],
+    level: 5,
+    title: '右に曲がる所',
+    x: tunnel[1][0],
+    z: junction,
+    yaw: -PI / 2 + turn * 0.67,
+    pitch: -0.102,
+  },
+]
+export const descentDetails = [
+  { id: 'colonnade', level: 5, title: '地下への柱廊', x: axis, z: gate.z - 1.11, yaw: 0, pitch: -0.038 },
+  { id: 'left', level: 5, title: '左の下り階段', x: axis, z: junction, yaw: -PI / 2, pitch: -0.34 },
+  {
+    id: 'elbow',
+    level: 5,
+    title: '突き当たり',
+    x: tunnel.at(-2)[0] - 4 * cos(turn),
+    z: tunnel.at(-2)[1] - 4 * sin(turn),
+    yaw: -PI / 2 + turn,
+    pitch: -0.108,
+  },
+]
 export const places = [
   approachPlace('entrance', '城門前', path[1], 0, 0.16),
   approachPlace('village', 'オルコ村の坂道', path[0], 0, 0.093),
@@ -85,7 +201,8 @@ export const places = [
   { id: 'water', level: 1, title: '水盤のテラス', x: 0, z: pool.z + 1.87, yaw: 0, pitch: 0.014 },
   { id: 'arch', level: 1, title: '石の回廊', x: galleryX, z: 17.49, yaw: 0, pitch: -0.093 },
   approachPlace('gate', '大門の間', worldPoint(-0.42, 28.94), 0.066, 0.11, 1),
-  { id: 'stairs', level: 1, title: '地下への階段', x: 0, z: -18.9, yaw: 0, pitch: -0.29 },
+  { id: 'stairs', level: 1, title: '地下への両開き扉', x: axis, z: -galleryZ, yaw: 0, pitch: -0.146 },
+  ...descentViews,
   {
     id: 'monitor',
     level: 1,
@@ -97,27 +214,32 @@ export const places = [
   },
   { id: 'view', level: 2, title: '二階の回廊', x: -galleryX, z: 17.43, yaw: 0, pitch: -0.107 },
   { id: 'north', level: 2, title: '北のバルコニー', x: -8.25, z: -18.48, yaw: PI - 0.446, pitch: -0.246 },
-  { id: 'corridor', level: 0, title: '地下通路', x: 0, z: -30.85, yaw: 0.035, pitch: -0.04 },
-  { id: 'door', level: 0, title: '牢屋の扉', x: -0.79, z: door.z, yaw: PI / 2, pitch: -0.084 },
-  { id: 'jail', level: 0, title: '地下牢', x: 3.06, z: -43.48, yaw: 1.55, pitch: -0.087 },
-  { id: 'cell', level: 0, title: '牢室', x: 10.43, z: -49, yaw: 3.42, pitch: -0.085 },
-  { id: 'wada', level: 0, title: '和田の牢', x: 17.45, z: -48.72, yaw: 3.58, pitch: -0.1 },
-  { id: 'chamber', level: 0, title: '拷問室', x: 20.39, z: -43.68, yaw: 1.78, pitch: -0.204 },
+  prisonView('corridor', '地下通路', elbowX, elbowZ - 0.83, 0, -0.07),
+  prisonView('door', '牢屋の扉', elbowX, door.z, PI / 2, -0.084),
+  prisonView('jail', '地下牢', 3.06, -43.48, 1.55, -0.087),
+  prisonView('cell', '牢室', 10.43, -49, 3.42, -0.085),
+  prisonView('wada', '和田の牢', 17.45, -48.72, 3.58, -0.1),
+  prisonView('chamber', '拷問室', 20.39, -43.68, 1.78, -0.204),
 ]
 export const player = { ...places[0], floor: outsideY(localPoint(places[0].x, places[0].z)[1]) }
 export const doorState = { open: false, progress: 0 }
 export function byDoor() {
-  const dx = player.x - door.x
-  return Math.abs(player.z - door.z) < 2.4 && Math.abs(dx) < 3.55 && (dx <= -0.3 || dx > door.d + 0.34)
+  const [x, z] = jailLocal(player.x, player.z)
+  const dx = x - door.x
+  return Math.abs(z - door.z) < 2.14 && Math.abs(dx) < 3.55 && (dx <= -0.3 || dx > door.d + 0.34)
 }
 const peepholeX = door.x - 0.395
+export function outsideCell() {
+  return jailLocal(player.x, player.z)[0] < door.x
+}
 export function atPeephole() {
-  return !doorState.open && player.x === peepholeX && player.z === door.z
+  const [x, z] = jailLocal(player.x, player.z)
+  return !doorState.open && Math.hypot(x - peepholeX, z - door.z) < 0.00001
 }
 export function peek() {
-  if (!byDoor() || player.x > door.x || doorState.open || doorState.progress > 0) return false
+  if (!byDoor() || !outsideCell() || doorState.open || doorState.progress > 0) return false
   if (atPeephole()) teleport(places.find((d) => d.id === 'door'))
-  else Object.assign(player, { x: peepholeX, z: door.z, yaw: PI / 2, pitch: -0.012 })
+  else Object.assign(player, prisonView('door', '牢屋の扉', peepholeX, door.z, PI / 2, -0.012))
   return true
 }
 export function toggleDoor() {
@@ -165,12 +287,23 @@ const gallerySolids = [0, 1].map((level) => {
 })
 for (const [x, z] of lights) for (const s of [-1, 1]) block(s * x, z, 0.28, 0.28)
 for (const [x, z] of trees) block(x, z, 1.12, 1.12)
-for (const { x, z, w, d } of barriers) block(x, z, w, d)
+const prisonSolids = []
+for (const { x, z, w, d } of barriers) block(x, z, w, d, prisonSolids)
 
 function stairs(x, z) {
   return abs(x - flight.x) < flight.half + 0.21 && z >= flight.top && z <= flight.foot
 }
+function below(x, z, collide = false) {
+  const [u, v] = jailLocal(x, z)
+  if (inPrison(u, v) && roomAt(u, v)) {
+    if (collide && (hitsDoor(u, v) || blocked(prisonSolids, u, v))) return
+    return low - levels[2]
+  }
+  const depth = depthBelow(x, z)
+  if (depth !== undefined) return low - depth
+}
 function floorHeight(x, z) {
+  if (z < -21.25) return below(x, z)
   if (x < -halfWidth + 0.74 || z > corner.z) {
     const [, depth] = localPoint(x, z)
     if (depth >= hallExit) return outsideY(depth)
@@ -183,7 +316,6 @@ function floorHeight(x, z) {
       return across * (0.014 + (low - 0.014) * clamp(1 - toStep / 0.36))
     }
   }
-  if (z < -21.94) return low - clamp((-z - 22.07) / 7.75) * 4.35
   if (stairs(x, z)) return high * clamp((flight.foot - z) / (flight.foot - flight.top))
   const a = abs(x),
     b = abs(z - pool.z)
@@ -223,7 +355,10 @@ function test(x, z, current) {
   if (current < 1 && z > halfLength + 3.25 && abs(x - watch.x) < watch.half)
     return watchWalkable(x, z) ? low : undefined
   if (z < -21.25) {
-    if (current > 1 || (z > -29.9 ? a > 1.109 : !roomAt(x, z) || hitsDoor(x, z))) return
+    if (current > 1) return
+    const h = below(x, z, true)
+    if (h !== undefined && abs(current - h) < 0.48) return h
+    return
   } else {
     const [u, v] = localPoint(x, z)
     if (current < 1 && v >= hallExit) {
@@ -256,9 +391,10 @@ function test(x, z, current) {
 }
 export function teleport(place) {
   tour.active = false
-  // Approaching from the stairs starts with the door closed. An interior
-  // shortcut starts with the door open so visitors can also walk back out.
-  doorState.open = place.level === 0 && place.x > door.x
+  // Open only the doors that are behind the chosen destination.
+  doubleDoor.open = place.level === 0 || place.level === 5
+  doubleDoor.progress = Number(doubleDoor.open)
+  doorState.open = place.level === 0 && jailLocal(place.x, place.z)[0] > door.x
   doorState.progress = Number(doorState.open)
   Object.assign(player, place)
   player.floor = place.level === 2 ? high : floorHeight(place.x, place.z)
@@ -286,11 +422,19 @@ export function createWalkBob() {
 export function move(dx, dz) {
   const p = player
   const steps = Math.ceil(Math.hypot(dx, dz) / 0.06)
+  // Slide along the cell walls in their own axes. This preserves the
+  // narrow clearance at the turn, grilles and peephole.
+  const c = cos(jailAngle),
+    s = sin(jailAngle)
   for (let i = 0; i < steps; i++) {
-    for (let axis = 0; axis < 2; axis++) {
-      const x = p.x + (axis ? 0 : dx / steps),
-        z = p.z + (axis ? dz / steps : 0)
-      // Use the current position after sliding on the first axis.
+    const local = p.z < -22 && inPrison(...jailLocal(p.x, p.z))
+    const du = local ? c * dx - s * dz : dx,
+      dv = local ? s * dx + c * dz : dz
+    for (const axis of [0, 1]) {
+      const u = axis ? 0 : du / steps,
+        v = axis ? dv / steps : 0
+      const x = p.x + (local ? c * u + s * v : u)
+      const z = p.z + (local ? c * v - s * u : v)
       const y = test(x, z, p.floor)
       if (y !== undefined) Object.assign(p, { x, z, floor: y })
     }
@@ -299,8 +443,8 @@ export function move(dx, dz) {
 export function placeName() {
   const { x, z, floor: y } = player
   if (insideWatch(player)) return '監視室'
-  if (z < -29.56) return roomAt(x, z)?.title ?? '地下通路'
-  if (z < -21.42 || (z < -18.7 && abs(x) < 1.17 && y < 2)) return '地下への階段'
+  if (z < -21.25) return roomAt(...jailLocal(x, z))?.title ?? descentName(x, z)
+  if (gateSide(player)) return '地下への両開き扉'
   const [u, v] = localPoint(x, z)
   if ((v >= street.start && u > 0.8 && v < 51.5) || (v > 43 && v < street.start && u > 2.15))
     return '井戸の前'
@@ -317,12 +461,13 @@ export function placeName() {
   return '中庭'
 }
 export function currentLevel() {
-  return localPoint(player.x, player.z)[1] > wicket.z ? 3 : player.z < -22 ? 0 : player.floor > 2.2 ? 2 : 1
+  if (player.z < gate.z) return inPrison(...jailLocal(player.x, player.z)) ? 0 : 5
+  return localPoint(player.x, player.z)[1] > wicket.z ? 3 : player.floor > 2.2 ? 2 : 1
 }
 
 // The guided walk uses the same movement and collisions as WASD. Only the
 // viewing direction looks ahead around corners. Never jump through a wall.
-export const tour = { active: false, distance: 0, segment: 0 }
+export const tour = { active: false, distance: 0, start: 0, segment: 0 }
 const lengths = [0]
 for (let i = 1; i < path.length; i++) {
   const [x, z] = path[i]
@@ -339,10 +484,11 @@ function ease(t) {
   const f = clamp(t)
   return f * f * (3 - 2 * f)
 }
-export function startTour(fromVillage = false) {
-  teleport(places.find((d) => d.id === (fromVillage ? 'village' : 'entrance')))
-  tour.segment = fromVillage ? 0 : 1
-  tour.distance = lengths[tour.segment]
+export function startTour(fromVillage = false, fromGate = false) {
+  const start = fromGate ? 'stairs' : fromVillage ? 'village' : 'entrance'
+  teleport(places.find((d) => d.id === start))
+  tour.segment = fromGate ? path.findIndex(([x, z]) => x === axis && z === -galleryZ) : fromVillage ? 0 : 1
+  tour.start = tour.distance = lengths[tour.segment]
   tour.active = true
 }
 export function advanceTour(dt) {
@@ -350,7 +496,13 @@ export function advanceTour(dt) {
   const p = player
   const remaining = lengths.at(-1) - tour.distance
   const v = localPoint(p.x, p.z)[1]
-  const slow = (v < 36 && v > 17) || (p.z < -20 && p.z > -30) || remaining < 4
+  if (gateSide(p) && p.z < gate.z + 2.54 && doubleDoor.progress < 1) {
+    doubleDoor.open = true
+    advanceGate(dt)
+    p.yaw *= Math.exp(-dt * 6)
+    return
+  }
+  const slow = (v < 36 && v > 17) || p.z < -18 || remaining < 4
   const target = min(lengths.at(-1), tour.distance + dt * (slow ? 1.75 : 2.85))
   while (tour.distance < target) {
     const next = lengths[tour.segment + 1]
@@ -363,14 +515,28 @@ export function advanceTour(dt) {
     }
     if (tour.distance === next) tour.segment++
   }
-  const [x1, z1] = sample(tour.distance - 2.35)
+  const [x1, z1] = sample(Math.max(tour.distance - 2.35, tour.start))
   const [x2, z2] = sample(tour.distance + 2.35)
   const heading = Math.atan2(x2 - x1, z1 - z2)
-  const turn = ease(1 - (lengths.at(-1) - tour.distance) / 3.2)
+  const facingDoor = ease(1 - (lengths.at(-1) - tour.distance) / 2.6)
   const glanceAtWell = 0.51 * ease((58 - v) / 7) * ease((v - 45) / 5.2)
   const glanceUp = ease((29.4 - v) / 2.9) * ease((v - hallExit) / 4.5)
-  p.yaw = heading + (PI / 2 - heading) * turn + glanceAtWell + glanceUp * 0.24
-  // Look up to the portal and down at the treads, level with the peephole on arrival.
+  // Briefly glance through the left opening while crossing the landing.
+  const glanceAtRoom = p.z < -30 ? ease(1 - Math.abs(p.x - landing) / 2.22) : 0
+  p.yaw =
+    heading -
+    glanceAtRoom * 0.76 +
+    (PI / 2 - jailAngle - heading) * facingDoor +
+    glanceAtWell +
+    glanceUp * 0.24
+  if (tour.distance === lengths.at(-1)) tour.active = false
+  if (p.z < -18.6) {
+    const drop = p.floor - floorHeight(x2, z2)
+    const slope = Number.isFinite(drop) ? clamp(drop / 1.3) : 0
+    p.pitch = -0.086 - 0.32 * slope
+    return
+  }
+  // Look up to the portal before crossing the vestibule.
   p.pitch =
     0.035 +
     0.62 * glanceUp +
@@ -378,8 +544,5 @@ export function advanceTour(dt) {
     0.067 * ease((v - 32) / 10) * ease((53 - v) / 9) -
     0.24 * glanceAtWell -
     0.16 * ease((34 - v) / 5) * ease((v - 21) / 4) -
-    0.416 * ease((-p.z - 18.6) / 4) * ease((31 + p.z) / 3) -
-    0.073 * ease((-p.z - 28) / 3) -
-    0.046 * turn
-  if (tour.distance === lengths.at(-1)) tour.active = false
+    0.121 * ease((-p.z - 16.5) / 2.1)
 }
