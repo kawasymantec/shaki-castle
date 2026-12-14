@@ -192,9 +192,8 @@ export function overviewMarkup(opened = false, print = false) {
       <g fill="#ffe1a6" stroke="#312a1d" stroke-width=".08">
         <path d="M1 -1.1L-1 0 1 1.1 .6 0Z" transform="translate(-10 ${junction})"/>
         <path d="M-1.1 0L0 -2 1.1 0 0 -.4Z" transform="translate(${axis} -26)"/>
-        <path d="M-1.1 0L0 -2 1.1 0 0 -.4Z" transform="translate(${galleryX} 0)"/>
-        <path d="M-1.1 -1.1L1.1 0 -1.1 1.1 -.7 0Z" transform="translate(0 ${galleryZ})"/>
-        <path d="M1 -1.1L-1 0 1 1.1 .6 0Z" transform="translate(7 ${-galleryZ})"/>
+        <path d="M-1.1 0L0 -2 1.1 0 0 -.4Z" transform="translate(${-galleryX} -7)"/>
+        <path d="M-1.1 -1.1L1.1 0 -1.1 1.1 -.7 0Z" transform="translate(${(axis - galleryX) / 2} ${-galleryZ})"/>
         <path d="M0 -1.3L1.1 .85 0 .48 -1.1 .85Z" transform="translate(${roadX} ${roadZ}) rotate(${-gateDegrees})"/>
       </g>${print ? '' : northMark(22, -40, 2.44)}`
 }

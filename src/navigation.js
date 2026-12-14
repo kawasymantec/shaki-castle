@@ -5,6 +5,7 @@ import {
   passageY,
   outsideY,
   path,
+  vestibulePath,
   wicket,
   street,
   stepEnd,
@@ -256,7 +257,8 @@ export const places = [
   approachPlace('well', '井戸の前', worldPoint(1.08, 49.98), 0.62, -0.025),
   { id: 'garden', level: 1, title: '中庭', x: -8.97, z: 16.19, yaw: 0.711, pitch: -0.045 },
   { id: 'water', level: 1, title: '水盤のテラス', x: 0, z: pool.z + 1.87, yaw: 0, pitch: 0.014 },
-  { id: 'arch', level: 1, title: '石の回廊', x: galleryX, z: 17.49, yaw: 0, pitch: -0.093 },
+  { id: 'west', level: 1, title: '西回廊', x: -galleryX, z: pool.z, yaw: 0, pitch: -0.093 },
+  { id: 'arch', level: 1, title: '東回廊', x: galleryX, z: 17.49, yaw: 0, pitch: -0.093 },
   approachPlace('gate', '大門の間', worldPoint(-0.42, 28.94), 0.066, 0.11, 1),
   { id: 'stairs', level: 1, title: '地下への両開き扉', x: axis, z: -galleryZ, yaw: 0, pitch: -0.027 },
   ...descentViews,
@@ -515,7 +517,8 @@ export function placeName() {
   if (y < 1 && x < -halfWidth && (v > hallExit || inPassage(x, z))) return '中庭へのアーチ'
   if (stairs(x, z)) return '中庭の石階段'
   if (y > 3) return z < -18.2 && abs(x) < halfWidth ? '北のバルコニー' : '二階の回廊'
-  if (abs(x) > halfWidth - 0.36 || abs(z) > halfLength - 0.46) return '石の回廊'
+  if (abs(z) > halfLength - 0.46) return z < 0 ? '北回廊' : '南回廊'
+  if (abs(x) > halfWidth - 0.36) return x < 0 ? '西回廊' : '東回廊'
   if (abs(x) < pool.rx + 0.16 && abs(z - pool.z) < pool.rz + 0.16) return '水盤のテラス'
   return '中庭'
 }
@@ -545,7 +548,11 @@ function ease(t) {
   return f * f * (3 - 2 * f)
 }
 export function startTour(start = 'entrance') {
-  teleport(places.find((d) => d.id === start))
+  if (start === 'passage') {
+    // Use the waypoint beneath the timber ceiling so the left turn is visible.
+    const [x, z] = worldPoint(...vestibulePath.at(-2))
+    teleport({ ...passageView, x, z })
+  } else teleport(places.find((d) => d.id === start))
   tour.segment = path.findIndex(([x, z]) => x === player.x && z === player.z)
   tour.start = tour.distance = lengths[tour.segment]
   // The short walk begins one pace outside the arcade. Keep the map
@@ -586,9 +593,13 @@ export function advanceTour(dt) {
     }
     if (tour.distance === next) tour.segment++
   }
-  const [x1, z1] = sample(Math.max(tour.distance - 2.35, tour.start))
-  const [x2, z2] = sample(tour.distance + 2.35)
+  const look = 2.35
+  const [x1, z1] = sample(Math.max(tour.distance - look, tour.start))
+  const [x2, z2] = sample(tour.distance + look)
   let heading = Math.atan2(x2 - x1, z1 - z2)
+  // Finish the turn from the north arcade before pausing at the doors.
+  // Otherwise the sample behind us still faces east when the walk resumes.
+  if (p.floor >= 0 && p.z < -halfLength && p.z > gate.z) heading *= ease(abs(p.x - axis) / look)
   // The southbound stretch sits between two negative bearings.
   if (heading === PI && p.floor < -3) heading = -PI
   const facingDoor = ease(1 - (lengths.at(-1) - tour.distance) / 2.6)

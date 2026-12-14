@@ -2,7 +2,7 @@
 
 『VIVANT』に登場するシャキ城をイメージした、個人制作の非公式ウォークスルーです。Three.js と WebGL 2 を使用しています。TBS の映像、俳優の姿や音声、番組ロゴは使用していません。
 
-[城門前から歩く](https://kawasymantec.github.io/shaki-castle/)　·　[村から地下牢まで自動で歩く](https://kawasymantec.github.io/shaki-castle/#tour)　·　[全体図を開く](https://kawasymantec.github.io/shaki-castle/#route-map)　·　[経路図だけを見る（SVG）](https://kawasymantec.github.io/shaki-castle/route.svg)
+[城門前から歩く](https://kawasymantec.github.io/shaki-castle/)　·　[村から地下牢まで自動で歩く](https://kawasymantec.github.io/shaki-castle/#tour)　·　[西回廊の手前から自動で歩く](https://kawasymantec.github.io/shaki-castle/#west-tour)　·　[全体図を開く](https://kawasymantec.github.io/shaki-castle/#route-map)　·　[経路図だけを見る（SVG）](https://kawasymantec.github.io/shaki-castle/route.svg)
 
 [両開き扉から自動で歩く](https://kawasymantec.github.io/shaki-castle/#descent)　·　[地下道の見取り図](https://kawasymantec.github.io/shaki-castle/#descent-map)　·　[柱廊](https://kawasymantec.github.io/shaki-castle/#colonnade)　·　[階段の分岐](https://kawasymantec.github.io/shaki-castle/#fork)　·　[踊り場](https://kawasymantec.github.io/shaki-castle/#landing)
 
@@ -23,7 +23,7 @@
 WebGL 2 対応のブラウザーで開いてください。スマートフォンは横向きにすると回廊を広く見渡せます。
 
 - 最初の場所は城門前です。さらに手前の[オルコ村の坂道](https://kawasymantec.github.io/shaki-castle/#village)から歩くと、右側に[井戸](https://kawasymantec.github.io/shaki-castle/#well)があります。
-- 門前の石段を上り、建物の南西の角にある大門のくぐり戸を通ります。八角形の[大門の間](https://kawasymantec.github.io/shaki-castle/#gate)に入ると、中央の水盤の真上に[レンガのドーム](https://kawasymantec.github.io/shaki-castle/#dome)が見えます。水盤を回り、木の天井の下を進むと、[中庭へのアーチ](https://kawasymantec.github.io/shaki-castle/#passage)が見えます。吊り灯の先で、そのまま中庭へ出るか、右の一段を上がって回廊へ。中庭を左手に南側の回廊を進み、南東の角で左折して[東側の回廊](https://kawasymantec.github.io/shaki-castle/#arch)へ。北東の角でもう一度左折すると、北側回廊の中央より一区画東に、地下へ通じる[両開き扉](https://kawasymantec.github.io/shaki-castle/#stairs)があります。
+- 門前の石段を上り、建物の南西の角にある大門のくぐり戸を通ります。八角形の[大門の間](https://kawasymantec.github.io/shaki-castle/#gate)に入ると、中央の水盤の真上に[レンガのドーム](https://kawasymantec.github.io/shaki-castle/#dome)が見えます。水盤を回り、木の天井の下を進むと、[中庭へのアーチ](https://kawasymantec.github.io/shaki-castle/#passage)が見えます。中庭の手前で左の一段を上がって[西回廊](https://kawasymantec.github.io/shaki-castle/#west)へ。中庭を右手に北へ進み、北西の角で右折します。北回廊を中央の石階段から一区画東へ進むと、左手に地下へ通じる[両開き扉](https://kawasymantec.github.io/shaki-castle/#stairs)があります。
 - 城外の「自動で地下牢へ」か、見取り図の「全体」から「村から自動で歩く」を選ぶと、地下牢の扉の前まで歩きます。見取り図の「地下道」では両開き扉から自動で歩けます。見取り図を開くと一時停止します。移動、見回す操作、Esc、または停止ボタンで手動に切り替えられます。
 - 移動は WASD または矢印キーです。Shift を押しながらで速く進みます。ドラッグで見回します。
 - タッチ画面では左下のスティックで歩き、ほかの場所をスワイプして見回します。
@@ -68,7 +68,7 @@ WebGL 2 対応のブラウザーで開いてください。スマートフォン
 
 ### 回廊の柱間とアーチ
 
-[一階の東回廊](https://kawasymantec.github.io/shaki-castle/#arch)と[二階の西回廊](https://kawasymantec.github.io/shaki-castle/#view)では、正面へ歩くと次の角まで進めます。
+[一階の西回廊](https://kawasymantec.github.io/shaki-castle/#west)、[一階の東回廊](https://kawasymantec.github.io/shaki-castle/#arch)、[二階の西回廊](https://kawasymantec.github.io/shaki-castle/#view)では、正面へ歩くと次の角まで進めます。
 
 **中庭に面した開口**は[推薦書の平面図](https://whc.unesco.org/document/171552#page=33)の柱間と各面の写真を照合しました。方角は散策マップ上のものです。狭い開口も一つと数え、北側の階段裏と壁でふさがれた箇所は一階の数から除きました。
 
@@ -113,7 +113,7 @@ WebGL 2 対応のブラウザーで開いてください。スマートフォン
 
 **方位の読み方**　図2.11には方位記号がないため、ここでの南西は全体図の上を北とした散策マップ上の方位です。城外の拡大図は門が正面に来る向きで、北は左上です。
 
-**推定した点**　公式写真では、こちらに向かって走る人物の左手側から光が入っています。そこで中庭を左手に見る回廊を案内経路に選びました。門から地下階段までの曲がり方を連続して確認できる資料は見つかっていません。[撮影地紹介](https://www.instagram.com/p/DemEtg-Cfrb/)によると地下牢は緑山スタジオです。井戸から門までの距離や、回廊から地下階段、地下牢へ続く経路は散策用の設定です。実在の建物の案内には使えません。
+**推定した点**　自動歩行と見取り図では、大門から西回廊を通り、北西角で北回廊に入る経路を採用しています。門から地下階段までの曲がり方を連続して確認できる資料は見つかっていません。[撮影地紹介](https://www.instagram.com/p/DemEtg-Cfrb/)によると地下牢は緑山スタジオです。井戸から門までの距離や、回廊から地下階段、地下牢へ続く経路は散策用の設定です。実在の建物の案内には使えません。
 
 ### 南側回廊の監視室
 

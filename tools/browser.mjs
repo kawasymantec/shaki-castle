@@ -64,9 +64,10 @@ try {
   await click('#mapBtn')
   await click('[data-floor="1"]')
   assert.ok(await page.locator('#insideNote').isVisible())
-  // Capture both long axes with the same time, viewport and quality.
+  // Capture both sides of the court with the same time, viewport and quality.
   for (const [floor, id, title] of [
-    [1, 'arch', '石の回廊'],
+    [1, 'west', '西回廊'],
+    [1, 'arch', '東回廊'],
     [2, 'view', '二階の回廊'],
   ]) {
     await click('[data-floor="' + floor + '"]')
@@ -233,6 +234,10 @@ try {
   )
   const road = await pin('village')
   const portal = await pin('gate')
+  const west = await pin('west')
+  const north = await pin('stairs')
+  assert.ok(portal.x < west.x && west.x < north.x && north.y < west.y && west.y < portal.y)
+  assert.equal(await page.locator('#drawing [data-to="arch"]').count(), 0)
   assert.ok(road.x > 0 && road.x < portal.x && road.y < 100 && road.y > portal.y, 'village southwest of gate')
   await page.locator('#fromVillage').tap()
   await page.waitForSelector('#tourBtn:has-text("自動歩行を止める")')

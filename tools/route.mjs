@@ -29,7 +29,7 @@ export function routeSheet() {
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" viewBox="0 0 1080 1500" width="1080" height="1500" role="img" aria-labelledby="title desc">
   <title id="title">シャキ城　村から地下牢までの推定経路</title>
-  <desc id="desc">左下の坂を上って南西の大門を通り、ドーム天井の広間で水盤を回り、木の天井の下を進みます。吊り灯の先で右の一段を上がり、一階の回廊へ。中庭を左手に見ながら南、東、北の回廊を通って両開き扉へ。柱廊の先で左の階段を下り、狭い通路の突き当たりを左折します。その先で緩く右に曲がり、しばらく進むと右手に牢屋の扉があります。</desc>
+  <desc id="desc">左下の坂を上って南西の大門を通り、ドーム天井の広間で水盤を回り、木の天井の下を進みます。中庭の手前で左の一段を上がり、西回廊を北へ。中庭を右手に見ながら進み、北西角で右折すると北回廊の左手に両開き扉があります。柱廊の先で左の階段を下り、狭い通路の突き当たりを左折します。その先で緩く右に曲がり、しばらく進むと右手に牢屋の扉があります。</desc>
   <defs>
     <radialGradient id="bg" cx=".48" cy=".41" r=".68"><stop stop-color="#353329"/><stop offset="1" stop-color="#141610"/></radialGradient>
     <pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse" x="36" y="20">
@@ -64,10 +64,10 @@ export function routeSheet() {
       '暗い道の突き当たりを左折。',
       'その先で緩く右に曲がり、右の扉へ。',
     ])}
-    ${caption(80, 582, '02', '一階の回廊', [
-      '吊り灯の先、右の一段を上がります。',
-      '中庭を左手に南側の回廊を進み、',
-      '南東と北東の角で左に曲がります。',
+    ${caption(80, 582, '02', '西回廊から北回廊へ', [
+      '中庭の手前で左の一段を上がります。',
+      '中庭を右手に、西回廊を北へ。',
+      '北西角で右折し、左手の両開き扉へ。',
     ])}
     ${leader(worldPoint(0.76, 16.5), 387, 812, '中庭へのアーチ', 'end')}
     ${leader([watch.x, watch.front + 2], 885, 945, '監視室')}

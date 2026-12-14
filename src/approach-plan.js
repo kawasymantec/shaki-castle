@@ -5,8 +5,7 @@ import { door } from './cellar-plan.js'
 // +X is east and -Z north in the viewer. The long axis of the courtyard
 // stays fixed. Turning UNESCO nomination 1549, fig. 2.11, clockwise to fit
 // that axis puts the chamfered main entrance at the southwest junction.
-// The walk turns into the south gallery after crossing the west gallery.
-// Move the whole approach along the chamfer to meet that first opening.
+// The gate passage meets the southernmost opening of the west gallery.
 const junction = 17 + Math.SQRT2 * (gallery.axis - 2)
 export const corner = { x: -galleryX, z: galleryZ, angle: -Math.PI / 4, join: junction }
 const c = Math.cos(corner.angle),
@@ -141,13 +140,12 @@ export const vestibulePath = [
   [0.12, hallExit - 0.59],
   [archX - 1.54, archDepth],
 ]
-// Follow the south, east and north sides to keep the courtyard on the left.
+// Turn left under the arch, then right at the northwest corner.
+// The open court stays on the right until the turn to the double doors.
 export const courtPath = [
   [mouth.back + 0.78, mouth.center],
   [-galleryX, mouth.center],
-  [corner.x, corner.z],
-  [galleryX, corner.z],
-  [galleryX, -galleryZ],
+  [-galleryX, -galleryZ],
   [descentAxis, -galleryZ],
   [descentAxis, -21.46],
 ]

@@ -174,12 +174,13 @@ for (const wing of wings) {
     }
   }
 }
-// The two arcade bookmarks face down the clear centreline.
-for (const id of ['arch', 'view']) {
+// The arcade bookmarks face down their clear centrelines.
+for (const id of ['west', 'arch', 'view']) {
   go(id)
+  equal(p.x, id === 'arch' ? galleryX : -galleryX)
   equal(p.yaw, 0)
   walkTo(p.x, -galleryZ)
-  assert.equal(currentLevel(), id === 'arch' ? 1 : 2)
+  assert.equal(currentLevel(), id === 'view' ? 2 : 1)
 }
 console.log('Checked four elevations, 36 transverse arches per floor, both jambs and both walking axes.')
 // The village must face the southwest corner without mirroring the road.
@@ -344,11 +345,12 @@ walkTo(-galleryX, mouth.center)
 walkTo(-galleryX, -galleryZ)
 walkTo(-galleryX, galleryZ)
 walkTo(galleryX, galleryZ)
+assert.equal(placeName(), '南回廊')
 move(5, 5)
 assert.ok(p.x <= halfWidth + 3.23 && p.z <= halfLength + 3.25, 'the old southeast corner must be closed')
 walkTo(galleryX, galleryZ)
 walkTo(galleryX, -galleryZ)
-assert.equal(placeName(), '石の回廊')
+assert.equal(placeName(), '北回廊')
 go('entrance')
 walkTo(...worldPoint(1.46, 31.32))
 assert.ok(pushAt(1.46, 28.8)[1] > 30.2, 'walk only through the open wicket')
@@ -358,22 +360,45 @@ assert.ok(Math.abs(u - well.x) > well.w / 2 || Math.abs(v - well.z) > well.d / 2
 go('gate')
 const [a, b] = pushAt(basin.x, basin.z)
 assert.ok(Math.hypot(a - basin.x, b - basin.z) > basin.r, 'the fountain has to be walked around')
-for (const dt of [1 / 60, 0.21]) {
-  startTour(dt === 0.21 ? 'village' : 'entrance')
+for (const [start, dt] of [
+  ['entrance', 1 / 60],
+  ['village', 0.21],
+  ['passage', 0.05],
+]) {
+  startTour(start)
   const sequence = []
+  let west = false,
+    north = false
   for (let t = 0; t < 110 && tour.active; t += dt) {
-    const { x, z } = p
+    const { x, z, yaw } = p
     advanceTour(dt)
     assert.ok(Math.hypot(p.x - x, p.z - z) <= dt * 2.85 + 0.00001, 'guided walk must be continuous')
+    if (currentLevel() === 1 && p.z < mouth.center - 0.001) {
+      assert.ok(Math.abs(p.yaw - yaw) < 2.6 * dt, 'smooth turns through the west and north galleries')
+      if (p.z > -galleryZ + 0.001) {
+        equal(p.x, -galleryX)
+        if (z > 0 && p.z <= 0) {
+          equal(p.yaw, 0)
+          west = true
+        }
+      } else if (x < 0 && p.x >= 0) {
+        assert.ok(west, 'cross the west arcade before turning east')
+        equal(p.z, -galleryZ)
+        equal(p.yaw, Math.PI / 2)
+        north = true
+      }
+    }
     if (sequence.at(-1) !== placeName()) sequence.push(placeName())
   }
-  assert.deepEqual(sequence.slice(-14), [
+  assert.ok(west && north, 'head north on the west side, then turn right at the northwest corner')
+  const expected = [
     '城門前',
     '門前の石段',
     'くぐり戸',
     '大門の間',
     '中庭へのアーチ',
-    '石の回廊',
+    '西回廊',
+    '北回廊',
     '地下への両開き扉',
     '地下への柱廊',
     '柱廊の分岐',
@@ -382,7 +407,10 @@ for (const dt of [1 / 60, 0.21]) {
     '左の下り階段',
     '暗い地下通路',
     '地下通路',
-  ])
+  ]
+  if (start === 'village') expected.unshift('オルコ村の坂道')
+  if (start === 'passage') expected.splice(0, expected.indexOf('中庭へのアーチ'))
+  assert.deepEqual(sequence, expected)
   assert.ok(!tour.active && byDoor() && !doorState.open)
   equal(p.yaw, Math.PI / 2 - jailAngle)
   equal(jailLocal(p.x, p.z)[1], door.z)

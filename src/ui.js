@@ -142,7 +142,7 @@ function destination(id) {
 function floorPlan(level) {
   const overview = level === 4
   const list = overview
-    ? ['village', 'gate', 'arch', 'stairs', 'door'].map((id) => places.find((d) => d.id === id))
+    ? ['village', 'gate', 'west', 'stairs', 'door'].map((id) => places.find((d) => d.id === id))
     : places.filter((d) => d.level === level)
   all('#floors button').forEach((b) => b.classList.toggle('selected', +b.dataset.floor === level))
   const cellar = level === 0
@@ -474,6 +474,7 @@ export function initUI(setWater) {
     const hash = location.hash.slice(1)
     const links = new Map([
       ['tour', 'village'],
+      ['west-tour', 'passage'],
       ['descent', 'stairs'],
       ['night-vision', 'landing'],
       ['descent-map', 'fork'],
@@ -488,7 +489,7 @@ export function initUI(setWater) {
     if (guide.open) guide.close()
     if (map.open) map.close()
     reset()
-    if (hash === 'tour' || hash === 'descent' || hash === 'night-vision') {
+    if (hash === 'tour' || hash === 'west-tour' || hash === 'descent' || hash === 'night-vision') {
       startTour(id)
       dismiss()
     } else teleport(place)
