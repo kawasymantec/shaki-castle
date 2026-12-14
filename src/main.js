@@ -28,7 +28,7 @@ import { architecture } from './court.js'
 import { ground } from './garden.js'
 import { sky, light, halos } from './light.js'
 import { initUI, advance, updateHud, state } from './ui.js'
-import { move, player as p, advanceDoor, doorState, tour, advanceTour } from './navigation.js'
+import { move, player as p, advanceDoor, doorState, tour, advanceTour, createWalkBob } from './navigation.js'
 import { listen } from './audio.js'
 
 const canvas = document.querySelector('canvas')
@@ -128,6 +128,8 @@ let last = performance.now()
 let profile,
   deferredShadow = false
 let eye = p.floor + 1.64
+const walkBob = createWalkBob()
+let bob = 0
 const key = (a, b) => (state.keys.has(a) || state.keys.has(b) ? 1 : 0)
 function frame(now) {
   if (document.hidden) {
@@ -157,6 +159,7 @@ function frame(now) {
   }
   if (f || r) tour.active = false
   const guided = tour.active && !state.modal
+  let walked = 0
   if (guided) {
     advanceTour(dt)
     state.moved = true
@@ -166,8 +169,11 @@ function frame(now) {
       b = Math.cos(p.yaw)
     const { x, z } = p
     move((a * f + b * r) * speed, (a * r - b * f) * speed)
-    state.moved ||= p.x !== x || p.z !== z
+    walked = Math.hypot(p.x - x, p.z - z)
   }
+  const previousBob = bob
+  bob = walkBob(walked, dt, state.instant || guided)
+  state.moved ||= walked > 0 || bob !== previousBob
   const goal = p.floor + 1.64
   eye = state.instant ? goal : T.MathUtils.damp(eye, goal, 18, dt)
   if (Math.abs(eye - goal) > 0.004) state.moved = true
@@ -193,7 +199,7 @@ function frame(now) {
       const interval = state.playing ? (compact ? 0.15 : 0.055) : 0
       light(state.hour, renderer, interval, outside)
     }
-    camera.position.set(p.x, eye, p.z)
+    camera.position.set(p.x, eye + bob, p.z)
     camera.rotation.set(p.pitch, -p.yaw, 0, 'YXZ')
     updateHud()
     // Layer 1 (the stairwell) stays visible from both sides. The first

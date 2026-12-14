@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {
   player as p,
   move,
+  createWalkBob,
   tour,
   startTour,
   advanceTour,
@@ -59,6 +60,18 @@ import { jailY } from '../src/cells.js'
 function equal(a, b) {
   assert.ok(Math.abs(a - b) < 0.0001, a + ' does not match ' + b)
 }
+// A quarter cycle reaches the original 2.2 cm peak, independent of the
+// number of frames. At rest the camera returns to eye level and stays put.
+const bob = createWalkBob()
+const quarter = Math.PI / (2 * 7.6)
+equal(bob(quarter, 0.1), 0.022)
+for (let i = 0; i < 3; i++) bob(quarter / 2, 0.04)
+equal(bob(quarter / 2, 0.04), -0.022)
+equal(bob(0, 0.06), -0.011)
+assert.equal(bob(0, 0.06), 0)
+assert.equal(bob(0, 1), 0)
+equal(bob(quarter, 0.05), 0.011)
+assert.equal(bob(0, 0.01, true), 0)
 for (const x of places) {
   teleport(x)
   assert.equal(currentLevel(), x.level)

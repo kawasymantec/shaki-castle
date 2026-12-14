@@ -221,6 +221,24 @@ export function teleport(place) {
   Object.assign(player, place)
   player.floor = place.level === 2 ? high : floorHeight(place.x, place.z)
 }
+// Advance the step only by distance actually covered after collisions.
+// Fade the last offset to zero without continuing to step in place.
+export function createWalkBob() {
+  let phase = 0,
+    weight = 0
+  return (distance, dt, reset = false) => {
+    if (reset) phase = weight = 0
+    if (distance > 0) {
+      phase += distance * 7.6
+      weight = min(1, weight + dt / 0.1)
+    } else {
+      weight = max(0, weight - dt / 0.12)
+      if (!weight) phase = 0
+    }
+    return weight ? 0.022 * weight * sin(phase) : 0
+  }
+}
+
 export function move(dx, dz) {
   const p = player
   const steps = Math.ceil(Math.hypot(dx, dz) / 0.06)
