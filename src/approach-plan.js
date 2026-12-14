@@ -28,7 +28,20 @@ export function inGateFrame(at, fn) {
 }
 
 export const wicket = { x: -0.78, z: 29.76, width: 1.32 }
-export const basin = { x: 0, z: 25.95, r: 1.09 }
+// Model dimensions, inferred from the entrance photographs. The two
+// opposite openings are on the same axis as the existing wicket and vault.
+export const hall = { z: 24.97, apothem: 4.28, stairDepth: 0.59, stairWidth: 1.14 }
+export const hallExit = hall.z - hall.apothem
+export const hallEntry = hall.z + hall.apothem
+export const basin = { x: 0, z: hall.z, r: 1.09 }
+export const hallSides = Array.from({ length: 8 }, (_, i) => {
+  const angle = (-i * Math.PI) / 4
+  return { angle, nx: Math.sin(angle), nz: Math.cos(angle), shop: i % 4 !== 0 }
+})
+export function octagon(apothem) {
+  const b = apothem * Math.tan(Math.PI / 8)
+  return hallSides.map(({ nx, nz }) => [-apothem * nx - b * nz, hall.z - apothem * nz + b * nx])
+}
 export const forecourt = { top: 32.1, count: 8, rise: 0.164, tread: 0.38, half: 2.64 }
 export const stepEnd = forecourt.top + forecourt.count * forecourt.tread
 export const well = { x: 4.52, z: 45.91, w: 3.63, d: 1.82 }
@@ -41,13 +54,20 @@ export function outsideY(z) {
 export function approachWalkable(x, z) {
   const a = Math.abs(x)
   if (z < 18.6) return a < 2.36 - (z - 17) * 0.71
-  if (z < 22.55) return a < 1.22
-  if (z < 29.26)
-    return (
-      a < 3.71 &&
-      Math.hypot(x - basin.x, z - basin.z) > basin.r + 0.24 &&
-      !(x < -1.2 && x > -1.82 && z > 28.13)
-    )
+  if (z < hallExit + 0.24) return a < 1.22
+  if (z < hallEntry - 0.24) {
+    if (Math.hypot(x - basin.x, z - basin.z) <= basin.r + 0.24) return false
+    if (x < -1.2 && x > -1.82 && z > wicket.z - wicket.width - 0.25) return false
+    const dz = z - hall.z
+    for (const { nx, nz, shop } of hallSides) {
+      if (!shop) continue
+      const edge = hall.apothem + x * nx + dz * nz
+      const along = Math.abs(x * nz - dz * nx)
+      // Raised thresholds and the short stairs in front of each door.
+      if (edge < (along < hall.stairWidth / 2 + 0.23 ? hall.stairDepth + 0.23 : 0.59)) return false
+    }
+    return true
+  }
   if (z <= 30.26) return Math.abs(x - wicket.x) < wicket.width / 2 - 0.23
   if (z < forecourt.top) return a < 4.62 && Math.hypot(a - 4.18, z - 30.75) > 0.72
   if (z < stepEnd + 0.21) return a < forecourt.half - 0.24
@@ -65,10 +85,10 @@ export const exteriorPath = [
 ]
 export const vestibulePath = [
   [wicket.x, 28.54],
-  [-1.69, 27.51],
-  [-1.69, 25.03],
-  [0, 23.11],
-  [0, 20.1],
+  [-1.79, basin.z + 1.37],
+  [-1.79, basin.z - 0.97],
+  [0, basin.z - 2.95],
+  [0, hallExit - 0.59],
   [0, corner.join],
 ]
 // Follow the south, east and north sides to keep the courtyard on the left.

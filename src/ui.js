@@ -13,6 +13,7 @@ import {
   tour,
   startTour,
   currentLevel,
+  domeView,
   places,
   player,
   placeName,
@@ -104,6 +105,9 @@ export function updateHud() {
     )
 }
 
+function destination(id) {
+  return id === 'dome' ? domeView : places.find((place) => place.id === id)
+}
 function floorPlan(level) {
   const overview = level === 4
   const list = overview
@@ -180,6 +184,8 @@ function floorPlan(level) {
       (i + 1) +
       '</button>'
     links += '<button ' + attr + active + '><b>0' + (i + 1) + '</b>' + d.title + '</button>'
+    if (level === 1 && d.id === 'gate')
+      links += '<button data-to="dome"><b aria-hidden="true">↗</b>ドームを見上げる</button>'
   })
   $('#drawing').innerHTML =
     '<div style="position:relative"><svg viewBox="' +
@@ -212,7 +218,7 @@ function floorPlan(level) {
     }
   for (const btn of all('[data-to]')) {
     btn.onclick = () => {
-      teleport(places.find((d) => d.id === btn.dataset.to))
+      teleport(destination(btn.dataset.to))
       map.close()
       state.moved = state.instant = true
       dismiss()
@@ -412,7 +418,7 @@ export function initUI(setWater) {
       ['peek', 'door'],
     ])
     const id = links.get(hash) ?? hash
-    const place = places.find((d) => d.id === id)
+    const place = destination(id)
     if (!place) return
     if (guide.open) guide.close()
     if (map.open) map.close()

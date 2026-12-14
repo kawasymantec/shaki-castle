@@ -20,6 +20,9 @@ import {
   forecourt,
   stepEnd,
   basin,
+  hall,
+  hallEntry,
+  octagon,
   corner,
   worldPoint,
   exteriorPath,
@@ -50,13 +53,18 @@ function routeMarkup(points) {
     <polyline points="${points.join(' ')}" stroke-dasharray=".54 .68"/>
     <path d="M-0.75 1L0 0 .75 1" transform="translate(${x} ${z})"/></g>`
 }
+function hallMarkup() {
+  const walls = octagon(hall.apothem)
+  const rim = octagon(basin.r * Math.cos(Math.PI / 8))
+  return `<path d="M-2.82 17L-1.56 19V${walls[0][1]}H${walls[0][0]}L${walls.slice(2).reverse().join(' ')} ${walls[1]}H1.56V19L2.82 17" fill="#615843"/>
+    <polygon points="${rim.join(' ')}" fill="#325056" stroke-width=".22"/>
+    ${rect(wicket.x - wicket.width / 2, hallEntry, wicket.width, wicket.z + 0.32 - hallEntry, '#ba9762')}`
+}
 function cornerMarkup() {
   const points = [exteriorPath.at(-1), ...vestibulePath].map(([u, v]) => worldPoint(u, v))
   return (
     `<g transform="${gateTransform}">
-    <path d="M-2.82 17L-1.56 19V22H-4.9V29.76H4.9V22H1.56V19L2.82 17" fill="#615843"/>
-    <circle cx="0" cy="${basin.z}" r="${basin.r}" fill="#325056" stroke-width=".25"/>
-    ${rect(wicket.x - wicket.width / 2, wicket.z - 0.37, wicket.width, 0.74, '#ba9762')}
+    ${hallMarkup()}
     </g>` + routeMarkup([...points, ...courtPath])
   )
 }
@@ -67,8 +75,7 @@ export function exteriorMarkup(sheet = false) {
     rect(-10.58, stepEnd, 21.16, start - stepEnd, '#534b38') +
     rect(-lane, start, 2 * lane, end - start, '#534b38') +
     rect(-5.55, wicket.z, 11.1, forecourt.top - wicket.z, '#66593f') +
-    (sheet ? '' : rect(-4.9, 25, 9.8, wicket.z - 25, '#534b38')) +
-    rect(wicket.x - wicket.width / 2, wicket.z - 0.37, wicket.width, 0.74, '#ba9762')
+    (sheet ? '' : hallMarkup())
   for (let i = 0; i < count; i++) g += rect(-half, forecourt.top + i * tread, half * 2, tread, '#8c7958')
   for (const s of [-1, 1]) {
     g += rect(

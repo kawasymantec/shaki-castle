@@ -1,5 +1,5 @@
 import { wings, flight, gallery, supports, passages } from './court-plan.js'
-import { inGateFrame, basin, corner } from './approach-plan.js'
+import { corner } from './approach-plan.js'
 import {
   PI,
   TAU,
@@ -108,7 +108,7 @@ export function arch(
             y = spring + (rise + ring * v) * cos(a)
           return [j * x, y, j * (depth / 2 + 0.016), v * ring * 1.1, r * PI * u * 1.36 * courses, 0, 0, j]
         },
-        1.14 * tone,
+        tone.isColor ? tone.clone().multiplyScalar(1.14) : 1.14 * tone,
       )
   }
   grid(
@@ -128,7 +128,7 @@ export function arch(
         0,
       ]
     },
-    0.7 * tone,
+    tone.isColor ? tone.clone().multiplyScalar(0.7) : 0.7 * tone,
   )
 }
 
@@ -160,16 +160,16 @@ function windowAt(x, y, z) {
     box('stone', 0, -0.633, 0.08, 0.97, 0.096, 0.27, 0.78)
   })
 }
-function rail(span = 4) {
-  box('wood', 0, 0.078, 0, span - 0.54, 0.125, 0.18, 0.71)
-  box('wood', 0, 1.026, 0, span - 0.5, 0.095, 0.17)
-  box('wood', 0, 0.959, 0, span - 0.5, 0.046, 0.105, 0.71)
+export function rail(span = 4, tint = 1, scale = 1) {
+  box('wood', 0, 0.078, 0, span - 0.54, 0.125, 0.18, 0.71 * tint)
+  box('wood', 0, 1.026 * scale, 0, span - 0.5, 0.095, 0.17, tint)
+  box('wood', 0, 0.959 * scale, 0, span - 0.5, 0.046, 0.105, 0.71 * tint)
   const count = Math.max(3, Math.round((span - 0.96) / 0.216))
   for (let i = 0; i <= count; i++) {
     const x = (span - 0.96) * (i / count - 0.5)
-    post('wood', x, 0.114, 0, 0.041, 0.842, 0.042, 7, rand(0.7, 1.1), false)
-    for (let y of [0.22, 0.77]) post('wood', x, y, 0, 0.057, 0.07, 0.057, 6, 1, false)
-    post('wood', x, 0.37, 0, 0.057, 0.22, 0.04, 7, 0.96, false)
+    post('wood', x, 0.114, 0, 0.041, 0.956 * scale - 0.114, 0.042, 7, rand(0.7, 1.1) * tint, false)
+    for (let y of [0.22, 0.77]) post('wood', x, y * scale, 0, 0.057, 0.07, 0.057, 6, tint, false)
+    post('wood', x, 0.37 * scale, 0, 0.057, 0.22, 0.04, 7, 0.96 * tint, false)
   }
 }
 function bay(b, level, i) {
@@ -391,95 +391,7 @@ function stair() {
   box('blocks', 0, high - 0.14, -0.32, half * 2, 0.28, 0.64)
 }
 
-function gatehouse() {
-  // A low brick opening leads into the junction of the two existing galleries.
-  floor('pave', 0, low - 0.006, 19.99, 5.68, 5.9, 0.91, 0.46)
-  box('wood', 0, high - 0.18, 19.62, 5.79, 0.35, 4.94, 0.68)
-  for (const s of side) {
-    at(s * 2.25, 0, 17.79, -s * 0.605, () =>
-      box('rubble', 0, low + step / 2, 0, 0.45, step, 2.34, 1.11, 0.42),
-    )
-    box('rubble', s * 1.75, low + step / 2, 20.04, 0.47, step, 4.05, 1.13, 0.58)
-    box('blocks', s * 1.74, 0.5, 20.05, 0.53, 0.29, 3.98, 0.98)
-  }
-  at(0, low, 18.88, 0, () => arch(1.527, 1.79, 1.26, step - 0.05, 0.66, 'brick', 0.96, 0.171))
-  at(1.16, 2.51, 20.62, -PI / 2, () => lamp(0, 0, 0, 0.91, 2.8, true))
-  // A shallow octagonal basin leaves both sides of the vestibule walkable.
-  at(basin.x, low, basin.z, 0, () => {
-    post('rock', 0, 0, 0, 1.12, 0.079, 1.1, 8, 1.32)
-    post('shade', 0, 0.082, 0, 1.01, 0.106, 1.015, 8, 0.84)
-    post('iron', 0, 0.191, 0, 1.007, 0.018, 1.007, 8, 4.18)
-    for (let n = 0; n < 8; n++)
-      at(0, 0, 0, ((n + 0.5) * PI) / 4, () => {
-        box('blocks', 0, 0.206, 0.966, 0.797, 0.34, 0.14, 1.44, 0.28)
-        box('rock', 0, 0.364, 0.966, 0.804, 0.066, 0.18, 1.66)
-      })
-    post('gold', 0, 0.2, 0, 0.027, 0.74, 0.021, 10, 1.1)
-    for (const [y, r] of [
-      [0.42, 0.27],
-      [0.72, 0.158],
-      [0.94, 0.078],
-    ]) {
-      post('gold', 0, y, 0, r * 0.42, 0.075, r, 12, 0.87)
-      post('gold', 0, y + 0.074, 0, r, 0.028, r, 12, 1.12)
-    }
-  })
-  // The large timber gate faces a round, brick-domed vestibule.
-  at(0, 0, 21.75, 0, () => {
-    floor('pave', 0, low, 4.1, 10, 8.4, 1.12, 0.42)
-    for (let [z, w] of [
-      [0.26, 1.58],
-      [7.85, 2.19],
-    ]) {
-      for (let x of side) box('rubble', (x * (5 + w)) / 2, 2.94, z, 5 - w, 5.2, 0.52, 1.12, 0.64)
-      at(0, low, z, 0, () =>
-        arch(w, z < 1 ? 1.89 : 2.71, z < 1 ? 1.65 : 2.14, 5.19, 0.52, 'rubble', 1.42, 0.26, 'blocks'),
-      )
-    }
-    for (const s of side) {
-      box('rubble', s * 4.8, 2.94, 4.08, 0.42, 5.21, 8.18, 0.97, 0.52)
-      at(s * 4.57, low, 4.05, (-s * PI) / 2, () => {
-        for (const i of side) {
-          at(1.82 * i, 0.3, 0, 0, () => door(0, 0, 0, 2.45, 2.57))
-          box('blocks', i * 1.82, 0.154, 0.61, 2.72, 0.32, 0.64, 1.27)
-          lamp(3.23 * i, 2.51, 0.41, 1.14, 4.33, true)
-        }
-        box('wood', 0, 3.78, 0.23, 7.1, 0.21, 0.55)
-        for (let j of side) at(j * 1.74, 3.78, 0.48, 0, rail)
-      })
-    }
-    grid(
-      'brick',
-      56,
-      18,
-      (u, v) => {
-        let a = u * TAU,
-          b = (v * PI) / 2,
-          r = 6.9 * cos(b)
-        return [
-          -r * sin(a),
-          4.24 + 4.15 * sin(b),
-          4 + r * cos(a),
-          u * 41,
-          8.5 * v,
-          sin(a) * cos(b),
-          -1.6 * sin(b),
-          -cos(a) * cos(b),
-        ]
-      },
-      0.65,
-    )
-    // Pendentives and cornice seal the dome at the rectangular walls.
-    for (let i of side) {
-      box('brick', 0, 6.4, i * 3.997 + 3.857, 10, 1.8, 0.48, 0.54)
-      box('brick', i * 4.8, 6, 4, 0.44, 2.6, 8.4, 0.54)
-    }
-    post('iron', 0, 4.42, 4, 0.028, 4, 0.029)
-    lamp(0, 4.09, 4, 2, 7)
-  })
-}
 export function architecture() {
   for (const wing of wings) at(wing.x, 0, wing.z, wing.angle, () => makeGallery(wing))
   at(flight.x, 0, flight.top, 0, stair)
-  inGateFrame(at, gatehouse)
 }

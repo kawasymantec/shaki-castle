@@ -6,7 +6,7 @@ import { door, hingeZ } from './cellar-plan.js'
 import { doorPanel, dungeon, stairwell } from './cells.js'
 import { plants } from './plants.js'
 import * as T from 'three'
-import { inGateFrame, worldPoint, localPoint, wicket } from './approach-plan.js'
+import { inGateFrame, worldPoint, localPoint, wicket, hallEntry, hallExit } from './approach-plan.js'
 import {
   at,
   scene,
@@ -20,6 +20,7 @@ import {
   fast,
 } from './build.js'
 import { createQuality } from './quality.js'
+import { gatehouse } from './vestibule.js'
 import { architecture } from './court.js'
 import { ground } from './garden.js'
 import { sky, light, halos } from './light.js'
@@ -63,9 +64,22 @@ const draw = compositor(renderer, scene, camera)
 const small = matchMedia('(pointer:coarse)').matches
 const compact = slow || small
 const quality = createQuality(slow, small)
+// A wider lens inside the vestibule keeps the water and the dome's
+// spring line in view. Blend smoothly as the visitor crosses either arch.
+let normalFov
+function lens(depth) {
+  const wide =
+    T.MathUtils.smoothstep(depth, hallExit - 0.86, hallExit + 1.46) *
+    (1 - T.MathUtils.smoothstep(depth, hallEntry - 0.46, hallEntry + 1.56))
+  const fov = T.MathUtils.lerp(normalFov, 78 + 11 * T.MathUtils.smoothstep(p.pitch, 0.35, 0.83), wide)
+  if (camera.fov !== fov) {
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }
+}
 function resize() {
   camera.aspect = innerWidth / innerHeight
-  camera.fov = T.MathUtils.clamp(63 + Math.max(1.38 - camera.aspect, 0) * 15, 63, 81)
+  normalFov = T.MathUtils.clamp(63 + Math.max(1.38 - camera.aspect, 0) * 15, 63, 81)
   camera.updateProjectionMatrix()
   state.moved = state.instant = true
 }
@@ -84,6 +98,7 @@ try {
   throw err
 }
 architecture()
+inGateFrame(at, gatehouse)
 inCellar(stairwell, dungeon, doorPanel)
 const setWater = ground(compact)
 plants()
@@ -166,8 +181,9 @@ function frame(now) {
   if (refresh) {
     const q = quality(motion, state.quality, now)
     const [lateral, depth] = localPoint(p.x, p.z)
-    if (state.lighting || (!motion && refine) || depth > 25 !== light.outside) {
-      light(state.hour, renderer, motion ? (compact || q.cheap ? 0.15 : 0.055) : 0, depth > 25)
+    lens(depth)
+    if (state.lighting || (!motion && refine) || depth > hallExit - 0.5 !== light.outside) {
+      light(state.hour, renderer, motion ? (compact || q.cheap ? 0.15 : 0.055) : 0, depth > hallExit - 0.5)
     }
     if (!motion && coarseShadow) renderer.shadowMap.needsUpdate = true
     if (renderer.shadowMap.needsUpdate) coarseShadow = motion

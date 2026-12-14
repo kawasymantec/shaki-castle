@@ -168,7 +168,9 @@ export function halos() {
   })
   const quad = new T.PlaneGeometry(1, 1)
   for (let layer of [0, 1, 3]) {
-    const group = lamps.filter(([x, , z]) => (localPoint(x, z)[1] > 30 ? 3 : Number(z < -21)) === layer)
+    const group = lamps.filter(
+      ([x, , z, , sprite = true]) => sprite && (localPoint(x, z)[1] > 30 ? 3 : Number(z < -21)) === layer,
+    )
     const values = group.flatMap(([x, y, z, power]) => [x, y, z, 1.37 + power * 0.4])
     const geo = new T.InstancedBufferGeometry()
     geo.setIndex(quad.index)

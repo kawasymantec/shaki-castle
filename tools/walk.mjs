@@ -7,6 +7,7 @@ import {
   advanceTour,
   byDoor,
   teleport,
+  domeView,
   places,
   currentLevel,
   placeName,
@@ -24,6 +25,10 @@ import {
   well,
   wicket,
   basin,
+  hall as vestibule,
+  hallSides,
+  octagon,
+  approachWalkable,
   forecourt,
   squareHeight,
 } from '../src/approach-plan.js'
@@ -144,12 +149,32 @@ function pushAt(u, v) {
   move(x - p.x, z - p.z)
   return localPoint(p.x, p.z)
 }
+// The edge midpoints in the map must coincide with the planes supporting
+// the balcony. Only the two ends of the entrance axis are passages.
+const rim = octagon(vestibule.apothem)
+assert.equal(rim.length, 8)
+for (const [i, [x, z]] of rim.entries()) {
+  const { nx, nz, shop } = hallSides[i]
+  const [x2, z2] = rim[(i + 1) % 8]
+  equal((x + x2) / 2, -vestibule.apothem * nx)
+  equal((z + z2) / 2, vestibule.z - vestibule.apothem * nz)
+  assert.equal(approachWalkable(x * 0.97, vestibule.z + (z - vestibule.z) * 0.97), false)
+  if (shop) {
+    const radial = (depth) => approachWalkable(-depth * nx, vestibule.z - depth * nz)
+    assert.ok(radial(vestibule.apothem - vestibule.stairDepth - 0.27))
+    assert.ok(!radial(vestibule.apothem - vestibule.stairDepth - 0.19))
+  }
+}
+teleport(domeView)
+assert.equal(placeName(), '大門の間')
+assert.ok(p.pitch > Math.PI / 4 && approachWalkable(...localPoint(p.x, p.z)))
+console.log('Octagonal gallery, six thresholds and upward view passed.')
 // Both sides of the basin and both galleries open onto the same corner.
 go('gate')
 for (const [x, z] of [
   [1.78, 28.3],
-  [1.78, 24.9],
-  [0, 23.25],
+  [1.78, basin.z - 0.95],
+  [0, basin.z - 2.93],
   [0, corner.join],
 ])
   walkTo(...worldPoint(x, z))

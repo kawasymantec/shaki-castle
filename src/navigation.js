@@ -6,6 +6,8 @@ import {
   street,
   stepEnd,
   corner,
+  hall,
+  hallExit,
   localPoint,
   worldPoint,
 } from './approach-plan.js'
@@ -30,6 +32,8 @@ function approachPlace(id, title, coords, yaw, pitch, level = 3) {
   const [x, z] = coords
   return { id, level, title, x, z, yaw: yaw - corner.angle, pitch }
 }
+// A second view at the same stop. Keep one marker on the floor plan.
+export const domeView = approachPlace('dome', 'ドーム天井', worldPoint(0, hall.z + 2.67), 0, 0.826, 1)
 export const places = [
   approachPlace('entrance', '城門前', path[1], 0, 0.16),
   approachPlace('village', 'オルコ村の坂道', path[0], 0, 0.093),
@@ -37,7 +41,7 @@ export const places = [
   { id: 'garden', level: 1, title: '中庭', x: -8.97, z: 16.19, yaw: 0.711, pitch: -0.045 },
   { id: 'water', level: 1, title: '水盤のテラス', x: 0, z: pool.z + 1.87, yaw: 0, pitch: 0.014 },
   { id: 'arch', level: 1, title: '石の回廊', x: galleryX, z: 17.49, yaw: 0, pitch: -0.093 },
-  approachPlace('gate', '大門の間', worldPoint(-0.78, 28.93), 0.21, -0.071, 1),
+  approachPlace('gate', '大門の間', worldPoint(-0.42, 28.94), 0.066, 0.11, 1),
   { id: 'stairs', level: 1, title: '地下への階段', x: 0, z: -18.9, yaw: 0, pitch: -0.29 },
   { id: 'view', level: 2, title: '二階の回廊', x: -galleryX, z: 17.43, yaw: 0, pitch: -0.107 },
   { id: 'north', level: 2, title: '北のバルコニー', x: -8.25, z: -18.48, yaw: PI - 0.446, pitch: -0.246 },
@@ -215,7 +219,7 @@ export function placeName() {
   if (v > stepEnd) return '城門前'
   if (v > 30.12) return '門前の石段'
   if (v > 29.35) return 'くぐり戸'
-  if (v > 22.15) return '大門の間'
+  if (v > hallExit) return '大門の間'
   if (v > 18.2 && y < 1) return '中庭へのアーチ'
   if (stairs(x, z)) return '中庭の石階段'
   if (y > 3) return z < -18.2 && abs(x) < halfWidth ? '北のバルコニー' : '二階の回廊'
@@ -275,10 +279,12 @@ export function advanceTour(dt) {
   const heading = Math.atan2(x2 - x1, z1 - z2)
   const turn = ease(1 - (lengths.at(-1) - tour.distance) / 3.2)
   const glanceAtWell = 0.51 * ease((58 - v) / 7) * ease((v - 45) / 5.2)
-  p.yaw = heading + (PI / 2 - heading) * turn + glanceAtWell
+  const glanceUp = ease((29.4 - v) / 2.9) * ease((v - hallExit) / 4.5)
+  p.yaw = heading + (PI / 2 - heading) * turn + glanceAtWell + glanceUp * 0.24
   // Look up to the portal and down at the treads, level with the peephole on arrival.
   p.pitch =
     0.035 +
+    0.62 * glanceUp +
     0.058 * ease((v - 33) / 6) +
     0.067 * ease((v - 32) / 10) * ease((53 - v) / 9) -
     0.24 * glanceAtWell -
