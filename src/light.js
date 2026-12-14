@@ -55,7 +55,7 @@ export function light(hour, renderer, interval, outside = false) {
   sun.position.add(sun.target.position)
   opacity.value = 0.12 + glow.value * 0.17
   // At night the moon is fixed. Daylight still changes continuously between
-  // shadow updates, and the last frame snaps shadows to the exact time.
+  // shadow updates. A manual time selection uses the exact hour.
   const target = elevation < 0 ? -2 : hour
   if (target !== shadowHour && abs(target - shadowHour) >= interval) {
     renderer.shadowMap.needsUpdate = true

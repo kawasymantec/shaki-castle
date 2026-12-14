@@ -1,16 +1,11 @@
 import * as T from 'three'
 import { direction, sunset } from './light.js'
 export function compositor(renderer, scene, camera) {
-  const target = () =>
-    new T.WebGLRenderTarget(1, 1, {
-      type: renderer.extensions.has('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType,
-      samples: 0,
-      depthTexture: new T.DepthTexture(1, 1),
-    })
-  // Keep the motion target warm between gestures. Reallocate only on resize
-  // or when the measured frame budget changes.
-  const still = target(),
-    active = target()
+  // Reuse one colour/depth pair across all input states.
+  const rt = new T.WebGLRenderTarget(1, 1, {
+    type: renderer.extensions.has('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType,
+    depthTexture: new T.DepthTexture(1, 1),
+  })
   const solar = new T.Vector3(),
     pixel = new T.Vector2(),
     lens = new T.Vector2()
@@ -20,12 +15,11 @@ export function compositor(renderer, scene, camera) {
     uniforms: {
       solar: { value: solar },
       sunset,
-      quick: { value: false },
+      effects: { value: 1 },
       depth: { value: null },
       screen: { value: null },
       pixel: { value: pixel },
       lens: { value: lens },
-      cheap: { value: false },
     },
     vertexShader: `
       varying vec2 st;
@@ -37,7 +31,7 @@ export function compositor(renderer, scene, camera) {
       varying vec2 st;
       uniform sampler2D depth,screen;
       uniform vec2 pixel,lens;
-      uniform bool quick,cheap;
+      uniform int effects;
       uniform vec3 solar;
       uniform float sunset;
       float noise(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -55,20 +49,22 @@ export function compositor(renderer, scene, camera) {
         vec3 c=texture2D(screen,st).rgb;
         float theta=jitter*6.283;
         vec2 dir=vec2(cos(theta),sin(theta));
-        if(!quick&&p.z> -55.){
+        if(effects>0&&p.z> -55.){
           vec3 n=normalize(cross(edge(p,vec2(pixel.x,0.)),edge(p,vec2(0.,pixel.y))));
+          int count = effects==2?10:6;
           for(int i=0;i<10;i++){
-            float r=(float(i)+jitter+.6)/10.6;
+            if(i>=count) break;
+            float r=(float(i)+jitter+.6)/(float(count)+.6);
             vec2 d=dir*min(.105, .61*r*r/(-p.z))/lens;
             vec3 v=pos(st+floor(d/pixel+.5)*pixel)-p;
             float dist=length(v);
             ao+=max(0.,dot(n,v)/(dist+.001)-.084)*(1.-smoothstep(.05,1.47,dist));
             dir=mat2(-.73737,-.67549,.67549,-.73737)*dir;
           }
-          c*=exp(-ao*.46);
+          c*=exp(-ao*4.6/float(count));
         }
         vec3 haze=vec3(0.);
-        if(!quick)for(int j=0;j<4;j++){
+        if(effects>0)for(int j=0;j<4;j++){
           vec3 s=texture2D(screen,st+dir*(float(j)+1.)*.0075/lens).rgb;
           haze+=min(vec3(4.),max(vec3(0.),s-vec3(.74)));
           dir=mat2(-.73737,-.67549,.67549,-.73737)*dir;
@@ -81,7 +77,7 @@ export function compositor(renderer, scene, camera) {
             float light=0.;
             // Sample toward the bright end of the ray where the t² weight
             // is largest. Preserve the integral when using fewer samples.
-            int taps=cheap?3:(quick?5:10);
+            int taps=effects==2?10:(effects==1?6:3);
             for(int j=0;j<10;j++){
               if(j>=taps)break;
               float t=pow((float(j)+jitter)/float(taps),.33333);
@@ -103,15 +99,13 @@ export function compositor(renderer, scene, camera) {
       }`,
   })
   pass.add(new T.Mesh(new T.PlaneGeometry(2, 2), shader))
-  return (motion, quality) => {
-    const rt = motion ? active : still
+  return (quality) => {
     const samples = quality.msaa ? 4 : 0
     if (rt.samples !== samples) {
       rt.dispose()
       rt.samples = samples
     }
-    shader.uniforms.quick.value = !quality.fullEffects
-    shader.uniforms.cheap.value = quality.cheap
+    shader.uniforms.effects.value = quality.effects
     shader.uniforms.depth.value = rt.depthTexture
     shader.uniforms.screen.value = rt.texture
     const w = renderer.domElement.width,

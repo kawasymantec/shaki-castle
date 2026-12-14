@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-// A single diffuse program for low-end devices during gestures. Static
+// A single diffuse program for the lightweight preset. Static
 // meshes are in world space. Light at the vertices, test shadows per pixel.
 const sunDir = { value: new T.Vector3() },
   sunlight = { value: new T.Color() },

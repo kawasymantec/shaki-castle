@@ -40,7 +40,7 @@ for (const mesh of scene.children) {
 
 // Half of the upward rays scan the junction at the spring of the dome.
 // The full mesh can be watertight even if a decimated rim leaves slits.
-const masonry = scene.children.find((mesh) => mesh.name === 'brick')
+const masonry = scene.children.filter((mesh) => mesh.name === 'brick')
 const [x, z] = worldPoint(0, hall.z)
 const ray = new Raycaster(new Vector3(), new Vector3(0, 1, 0))
 const angle = Math.PI * (3 - Math.sqrt(5))
@@ -50,7 +50,7 @@ for (const level of [0, 1, 2]) {
     const r = k < 256 ? Math.sqrt(k / 256) * 4.18 : 4.19 + 0.068 * ((k % 11) / 11)
     const a = (k + 0.02) * angle
     ray.ray.origin.set(x + Math.cos(a) * r, low + 0.7, z + Math.sin(a) * r)
-    const hit = ray.intersectObject(masonry)[0]
+    const hit = ray.intersectObjects(masonry)[0]
     assert.ok(hit && hit.point.y > low + 4.95, 'Uncovered vault, detail ' + level + ', ray ' + k)
     if (!k) assert.ok(Math.abs(hit.point.y - low - 9.1) < 0.001, 'Crown above basin')
   }

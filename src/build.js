@@ -1,6 +1,7 @@
 import { halfWidth, halfLength } from './court-plan.js'
 import * as T from 'three'
 import { diffuse } from './diffuse.js'
+import { classifyView } from './visibility.js'
 
 export const PI = Math.PI,
   TAU = 2 * PI,
@@ -34,18 +35,18 @@ export function surface(name, size, params, packed = false, wet = false) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, ...params })
   m.onBeforeCompile = (s) => {
     s.uniforms.uGlow = glow
-    s.uniforms.uFast = wet ? { value: false } : fast
-    // In the real-time path avoid the 16 depth samples of a full soft shadow.
+    s.uniforms.uSoftShadows = softShadows
+    // Use four filtered depth comparisons outside the high quality preset.
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <shadowmap_pars_fragment>',
         `#include <shadowmap_pars_fragment>
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-        uniform bool uFast;
+        uniform bool uSoftShadows;
         float sunShadow(sampler2D tex, vec2 size, float intensity, float bias, float radius, vec4 pos) {
           // The cellar is covered, including portions beyond the solar shadow map.
           if(vLamp<0.) return 0.;
-          if(!uFast) return getShadow(tex,size,intensity,bias,radius,pos);
+          if(uSoftShadows) return getShadow(tex,size,intensity,bias,radius,pos);
           vec3 p=pos.xyz/pos.w;
           if(any(lessThan(p.xy,vec2(0.)))||any(greaterThan(p,vec3(1.)))) return 1.;
           vec2 uv = p.xy*size-.5, f = fract(uv);
@@ -199,6 +200,14 @@ export function world(x, y, z) {
 const batches = new Map(),
   lods = []
 let zone = 'outside'
+export function inGate(build) {
+  try {
+    zone = 'gate'
+    build()
+  } finally {
+    zone = 'outside'
+  }
+}
 export function inApproach(build) {
   const previous = seed
   try {
@@ -224,7 +233,7 @@ export function inCellar(buildStairs, buildRooms, buildPanel) {
     zone = 'outside'
   }
 }
-export const fast = { value: false }
+export const softShadows = { value: true }
 export let detail = 0
 export function setDetail(level) {
   if (detail === level) return
@@ -235,9 +244,21 @@ export function setDetail(level) {
     mesh.visible = mesh.geometry.index.count > 0
   }
 }
+// Split the largest static materials spatially. Use one point only to
+// choose the batch. Culling always uses the bounds of ALL its vertices.
+const tiled = new Set(['brick', 'rubble', 'wood', 'iron', 'gold', 'tile', 'leaf', 'blade'])
+function cell(name, x, z) {
+  if (zone === 'cellar') return x > 1.85 ? 1 : 0
+  if (!tiled.has(name)) return 0
+  if (zone === 'outside') return Math.floor(x / 15) + 10 * Math.floor((z + 8) / 16)
+  if (zone === 'approach') return Math.floor(x / 22)
+  return 0
+}
 const baseColor = new T.Color()
 export function grid(name, nu, nv, point, tint = 1) {
-  const key = zone + name
+  const first = point(0, 0)
+  const [px, , pz] = world(first[0], first[1], first[2])
+  const key = zone + name + ':' + cell(name, px, pz)
   let b = batches.get(key)
   if (!b) {
     b = { name, zone, p: [], n: [], uv: [], color: [], i: [], light: [] }
@@ -252,7 +273,7 @@ export function grid(name, nu, nv, point, tint = 1) {
   const size = sizes[name] || 1
   for (let v = 0; v <= nv; v++)
     for (let u = 0; u <= nu; u++) {
-      let [a, h, c, s, t, nx, ny, nz, l = 1] = point(u / nu, v / nv)
+      let [a, h, c, s, t, nx, ny, nz, l = 1] = u || v ? point(u / nu, v / nv) : first
       p.push(x + ca * a + sa * c, y + h, z + ca * c - sa * a)
       uv.push(s / size, t / size)
       n.push(ca * nx + sa * nz, ny, ca * nz - sa * nx)
@@ -401,7 +422,6 @@ export function post(m, x, y, z, r, h, r2 = r, n = 10, tint = 1, caps = true) {
     }
 }
 export function finish() {
-  // Split the meshes by material to keep the number of draw calls independent of bay count.
   // Only lanterns within four metres can contribute to a vertex. Precompute
   // the candidates for each four-metre cell instead of visiting every lamp.
   const bucket = (x, z) => Math.floor(x / 4) + 64 * Math.floor(z / 4)
@@ -416,6 +436,8 @@ export function finish() {
         nearby.get(id).push(lamp)
       }
   }
+  // All cells of the same material also share its lightweight shader.
+  const simple = new Map()
   for (const [key, b] of batches) {
     const name = b.name
     const geo = new T.BufferGeometry()
@@ -445,7 +467,13 @@ export function finish() {
         const dx = abs(x) - halfWidth,
           dz = abs(z) - halfLength
         const depth = max(dx, dz)
-        if (b.zone === 'outside' && depth > -0.48 && depth < 3.82 && y >= 0.35 && y < 7.3) {
+        if (
+          (b.zone === 'outside' || b.zone === 'gate') &&
+          depth > -0.48 &&
+          depth < 3.82 &&
+          y >= 0.35 &&
+          y < 7.3
+        ) {
           const facing = -(dx > dz ? Math.sign(x) * b.n[t] : Math.sign(z) * b.n[t + 2])
           const inVault = clamp((depth + 0.38) * 2)
           shade *= 1 + inVault * (0.57 * facing + min(0, b.n[t + 1]) * 0.46 - 0.12)
@@ -483,10 +511,14 @@ export function finish() {
     // intermediate level. These details read clearly even at a distance.
     const balanced = ['leaf', 'blade', 'iron', 'gold', 'lit', 'kilim', 'glass'].includes(name) ? geo : lite
     const material = mesh.material
-    const quick = ['pave', 'flag', 'tile', 'lit', 'glass'].includes(name)
-      ? material
-      : diffuse(material, scene.fog, glow)
-    lods.push({ mesh, full: geo, balanced, lite, material, quick })
+    let quick = material
+    // The reduced shader expects world-space vertices. Keep the animated
+    // door on the regular material so its hinge also works in light mode.
+    if (b.zone !== 'panel' && !['pave', 'flag', 'tile', 'lit', 'glass'].includes(name)) {
+      if (!simple.has(material)) simple.set(material, diffuse(material, scene.fog, glow))
+      quick = simple.get(material)
+    }
+    if (b.zone === 'gate') mesh.layers.set(5)
     if (b.zone === 'stairwell') mesh.layers.set(1)
     if (b.zone === 'approach') mesh.layers.set(3)
     if (b.zone === 'outside' && ['bark', 'leaf', 'blade', 'grass'].includes(name)) mesh.layers.set(4)
@@ -497,8 +529,20 @@ export function finish() {
       b.zone !== 'panel' &&
       !['glass', 'lit', 'shade', 'grass', 'tile', 'flag', 'pave', 'blade', 'gold'].includes(name)
     mesh.receiveShadow = true
+    geo.computeBoundingBox()
+    const bounds = geo.boundingBox
+    // Include the vertex shader's maximum displacement in the culling bounds.
+    if (name === 'leaf' || name === 'blade') bounds.expandByScalar(0.06)
+    mesh.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
+    const layer = mesh.layers.mask
+    lods.push({ mesh, full: geo, balanced, lite, material, quick, bounds, layer, zone: b.zone })
+    mesh.matrixAutoUpdate = false
     if (b.zone === 'panel') movingPanel.add(mesh)
     else scene.add(mesh)
     batches.delete(key)
   }
+}
+
+export function prepareView(camera, frustum, updateShadows, depth) {
+  classifyView(lods, camera, frustum, updateShadows, depth)
 }

@@ -1,34 +1,61 @@
 import assert from 'node:assert/strict'
+import { Box3, Frustum, Mesh, PerspectiveCamera, Vector3, Matrix4 } from 'three'
 import { createQuality } from '../src/quality.js'
+import { classifyView } from '../src/visibility.js'
+import { hall, worldPoint, passage, localPoint } from '../src/approach-plan.js'
+import { door } from '../src/cellar-plan.js'
 
-for (const [software, touch] of [
-  [false, false],
-  [false, true],
-  [true, false],
-]) {
-  const quality = createQuality(software, touch)
-  let time = 0
-  const active = (delta) => quality(true, 'auto', (time += delta))
-  const first = active(0)
-  let q
-  for (let i = 0; i < 7; i++) assert.equal(active(65).pixels, first.pixels)
-  q = active(65)
-  assert.ok(q.pixels < first.pixels)
-  assert.equal(q.detail, 2)
-  for (let i = 0; i < 80; i++) q = active(60)
-  const floor = q.pixels
-  assert.ok(floor > 0)
-  assert.equal(active(1000).pixels, floor)
-  for (let i = 0; i < 200; i++) q = active(16)
-  assert.ok(q.pixels > floor)
-  assert.equal(q.msaa, false)
-  const idle = quality(false, 'auto', (time += 600))
-  assert.ok(idle.pixels > first.pixels && idle.fullEffects)
-  assert.equal(idle.detail, 0)
-  assert.equal(idle.msaa, false)
-  assert.equal(quality(true, 'light', (time += 10)).pixels, floor)
-  assert.equal(quality(false, 'high', (time += 600)).msaa, !software)
-  assert.equal(quality(true, 'high', (time += 10)).msaa, false)
-  assert.equal(active(10000).pixels, first.pixels)
+for (const software of [false, true])
+  for (const touch of [false, true]) {
+    const quality = createQuality(software, touch)
+    const auto = quality('auto'),
+      light = quality('light'),
+      high = quality('high')
+    assert.ok(light.pixels < auto.pixels && auto.pixels < high.pixels)
+    assert.ok(light.effects < auto.effects && auto.effects < high.effects)
+    assert.ok(high.detail < auto.detail && auto.detail < light.detail)
+    assert.equal(auto.msaa, false)
+    assert.equal(high.msaa, !software)
+    assert.equal(quality('auto'), auto, 'restoring a preset must not depend on interaction history')
+    assert.equal(quality('unknown'), auto)
+  }
+console.log('Fixed device profiles and quality selection passed.')
+
+// Tight bounds around a visible object and one behind the wall. Rotate the
+// camera and check that a previous rejection never sticks to the next view.
+const camera = new PerspectiveCamera(106, 1.6, 0.05, 320)
+camera.layers.enable(2)
+const view = new Frustum()
+const at = ([x, z], y) => new Vector3(x, y, z)
+function batch(center, zone = 'outside') {
+  const mesh = new Mesh()
+  const layer = zone === 'cellar' ? 4 : 1
+  const bounds = new Box3().setFromCenterAndSize(center, new Vector3(0.1, 0.1, 0.1))
+  return { mesh, layer, bounds, zone }
 }
-console.log('Motion budget, recovery, quality switches and still-frame settings passed.')
+function check(eye, target, batches, shadows = false) {
+  camera.position.copy(eye)
+  camera.lookAt(target)
+  camera.updateMatrixWorld()
+  view.setFromProjectionMatrix(
+    new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+  )
+  classifyView(batches, camera, view, shadows, localPoint(eye.x, eye.z)[1])
+  return batches.map(({ mesh }) => mesh.layers.test(camera.layers))
+}
+const eye = at(worldPoint(0, hall.z), 1.9)
+const through = at(worldPoint(1.4, 6), 1.75)
+const side = at(worldPoint(-6, 6), 1.75)
+const arch = [batch(through), batch(side)]
+assert.deepEqual(check(eye, through, arch), [true, false])
+assert.ok(arch[1].mesh.layers.isEnabled(6), 'offscreen court remains available to the reflector')
+arch[1].mesh.castShadow = true
+assert.deepEqual(check(eye, through, arch, true), [true, true])
+assert.deepEqual(check(eye, at(worldPoint(0, hall.z + 2), 1.9), arch), [false, false])
+assert.deepEqual(check(eye, through, arch), [true, false])
+assert.deepEqual(check(at(worldPoint(0, passage.archDepth - 0.5), 1.6), through, arch), [true, true])
+const jail = [batch(at([4, door.z], -2.35), 'cellar'), batch(at([4, door.z - 4], -2.35), 'cellar')]
+const toward = at([2, door.z], -2.35)
+assert.deepEqual(check(at([-0.79, door.z], -2.35), toward, jail), [true, false])
+assert.deepEqual(check(at([door.x - 0.395, door.z], -2.35), toward, jail), [true, true])
+console.log('Arch, reflection, offscreen shadow casters, door and peephole visibility passed.')

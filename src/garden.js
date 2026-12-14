@@ -20,8 +20,6 @@ import {
   time,
   mats,
   detail,
-  setDetail,
-  fast,
 } from './build.js'
 import { streetLight } from './court.js'
 const signs = [-1, 1]
@@ -38,6 +36,9 @@ function pond(compact) {
   })
   water.camera.layers.enable(1)
   water.camera.layers.enable(4)
+  // Batches outside the main view can still appear in the reflection.
+  water.camera.layers.enable(5)
+  water.camera.layers.enable(6)
   const m = water.material
   Object.assign(m.uniforms, { clock: time, daylight, noiseTexture: { value: mats.pave.normalMap } })
   m.vertexShader =
@@ -67,8 +68,7 @@ function pond(compact) {
   // The reflection is projected in world space. A small turn can reuse the
   // last image while the two ripple textures continue to move independently.
   const reflect = water.onBeforeRender
-  const previous = new T.Matrix4(),
-    projection = new T.Matrix4()
+  const projection = new T.Matrix4()
   const lastEye = new T.Vector3(),
     lastRotation = new T.Quaternion()
   const vp = new T.Matrix4(),
@@ -78,7 +78,7 @@ function pond(compact) {
     new T.Vector3(pool.rx, 0.11, pool.z + pool.rz),
   )
   let lastLight = -1,
-    coarse = true
+    lastDetail = -1
   water.onBeforeRender = function (r, s, c) {
     if (
       c.position.y <= this.position.y ||
@@ -88,33 +88,22 @@ function pond(compact) {
       return
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse))
     if (!frustum.intersectsBox(bounds)) return
-    const moving = fast.value
-    if (lastLight >= 0 && projection.equals(c.projectionMatrix)) {
-      if (
-        moving &&
-        abs(lastLight - solarHour.value) < 0.35 &&
-        lastEye.distanceToSquared(c.position) < 2.25 &&
-        lastRotation.angleTo(c.quaternion) < 0.52
-      )
-        return
-      if (!coarse && previous.equals(c.matrixWorld) && lastLight === solarHour.value) return
-    }
-    previous.copy(c.matrixWorld)
+    // Invalidate by view and light change only. The previous projection
+    // remains paired with its texture, including when the camera rests.
+    if (
+      lastDetail === detail &&
+      projection.equals(c.projectionMatrix) &&
+      abs(lastLight - solarHour.value) < 0.12 &&
+      lastEye.distanceToSquared(c.position) < 0.36 &&
+      lastRotation.angleTo(c.quaternion) < 0.18
+    )
+      return
     projection.copy(c.projectionMatrix)
     lastEye.copy(c.position)
     lastRotation.copy(c.quaternion)
     lastLight = solarHour.value
-    coarse = moving
-    const level = detail
-    try {
-      // Ripples and the limited resolution hide small trim in the mirror.
-      setDetail(moving ? 2 : 1)
-      fast.value = true
-      reflect.call(this, r, s, c)
-    } finally {
-      setDetail(level)
-      fast.value = moving
-    }
+    lastDetail = detail
+    reflect.call(this, r, s, c)
   }
   return water
 }

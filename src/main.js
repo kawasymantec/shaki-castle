@@ -16,8 +16,10 @@ import {
   setDetail,
   inCellar,
   inApproach,
+  inGate,
+  prepareView,
   movingPanel,
-  fast,
+  softShadows,
 } from './build.js'
 import { createQuality } from './quality.js'
 import { buildPassage } from './passage.js'
@@ -99,13 +101,15 @@ try {
   throw err
 }
 architecture()
-inGateFrame(at, gatehouse)
-buildPassage()
+inGate(() => {
+  inGateFrame(at, gatehouse)
+  buildPassage()
+})
 inCellar(stairwell, dungeon, doorPanel)
 const setWater = ground(compact)
 plants()
 crafts()
-inGateFrame(at, gateLeaves)
+inGate(() => inGateFrame(at, gateLeaves))
 inApproach(() => inGateFrame(at, approach))
 finish()
 const hinge = new T.Group()
@@ -120,11 +124,9 @@ initUI(setWater)
 let padActive = false
 window.addEventListener('gamepadconnected', () => (padActive = true))
 window.addEventListener('gamepaddisconnected', () => (padActive = false))
-let last = performance.now(),
-  walking = 0,
-  still = 0,
-  refine = false,
-  coarseShadow = false
+let last = performance.now()
+let profile,
+  deferredShadow = false
 let eye = p.floor + 1.64
 const key = (a, b) => (state.keys.has(a) || state.keys.has(b) ? 1 : 0)
 function frame(now) {
@@ -155,50 +157,63 @@ function frame(now) {
   }
   if (f || r) tour.active = false
   const guided = tour.active && !state.modal
-  const moving = guided || !!(f || r)
   if (guided) {
     advanceTour(dt)
     state.moved = true
-  } else if (moving) {
+  } else if (f || r) {
     const speed = ((key('ShiftLeft', 'ShiftRight') ? 5.4 : 2.89) * dt) / Math.max(Math.hypot(f, r), 1)
     const a = Math.sin(p.yaw),
       b = Math.cos(p.yaw)
+    const { x, z } = p
     move((a * f + b * r) * speed, (a * r - b * f) * speed)
-    walking += speed
-    state.moved = true
+    state.moved ||= p.x !== x || p.z !== z
   }
   const goal = p.floor + 1.64
   eye = state.instant ? goal : T.MathUtils.damp(eye, goal, 18, dt)
   if (Math.abs(eye - goal) > 0.004) state.moved = true
-  if (state.moved || state.lighting) {
-    still = now
-    refine = !state.instant
-  }
-  time.value = now * 0.001
-  listen(time.value)
-  const motion = refine && now - still < (compact ? 460 : 320)
-  // In auto and light modes a still frame can stay on screen indefinitely.
-  const animate = state.quality === 'high' && !slow && !state.modal && now - frame.drawn > 45
-  const refresh = state.moved || state.lighting || (refine && !motion) || (animate && !motion)
-  if (refresh) {
-    const q = quality(motion, state.quality, now)
+  listen(now * 0.001)
+  // Keep environmental motion on its own clock. Resuming input after a long
+  // pause must not jump to a different wave or wind phase.
+  const continuous = state.quality === 'high' && !slow
+  if ((continuous || state.playing) && !state.modal) time.value += dt
+  // A static view needs no follow-up frame. High retains the wind and ripples.
+  const animate = continuous && !state.modal && now - frame.drawn > 45
+  if (state.moved || state.lighting || animate) {
+    const q = quality(state.quality)
+    if (q !== profile) {
+      setDetail(q.detail)
+      softShadows.value = q.effects === 2
+      renderer.shadowMap.needsUpdate = true
+      profile = q
+    }
     const [lateral, depth] = localPoint(p.x, p.z)
     lens(depth)
-    if (state.lighting || (!motion && refine) || depth > hallExit - 0.5 !== light.outside) {
-      light(state.hour, renderer, motion ? (compact || q.cheap ? 0.15 : 0.055) : 0, depth > hallExit - 0.5)
+    const outside = depth > hallExit - 0.5
+    if (state.lighting || outside !== light.outside) {
+      const interval = state.playing ? (compact ? 0.15 : 0.055) : 0
+      light(state.hour, renderer, interval, outside)
     }
-    if (!motion && coarseShadow) renderer.shadowMap.needsUpdate = true
-    if (renderer.shadowMap.needsUpdate) coarseShadow = motion
-    const bob = moving && !guided ? Math.sin(walking * 7.6) * 0.022 : 0
-    camera.position.set(p.x, eye + bob, p.z)
+    camera.position.set(p.x, eye, p.z)
     camera.rotation.set(p.pitch, -p.yaw, 0, 'YXZ')
     updateHud()
     // Layer 1 (the stairwell) stays visible from both sides. The first
     // floor cuts off sightlines from the south half of the courtyard to
     // the bottom arch. The covered rooms never cast shadows above ground.
     camera.layers.enable(0)
+    camera.layers.enable(5)
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    const seesStairs = frustum.intersectsBox(entrance)
+    const underground = p.z < -22.5 && !seesStairs
+    // Below the stairs there is no direct sunlight. Defer any number of
+    // time changes to a single shadow update on the way back out.
+    if (underground && frame.drawn !== undefined) {
+      deferredShadow ||= renderer.shadowMap.needsUpdate
+      renderer.shadowMap.needsUpdate = false
+    } else if (deferredShadow) {
+      renderer.shadowMap.needsUpdate = true
+      deferredShadow = false
+    }
     // Keep the view through the wicket even when looking back from the court.
     const aligned = depth > 22 || (depth > 0 && Math.abs(lateral - wicket.x) < 1.6 + (30 - depth) * 0.31)
     const seesStreet = depth > 29 || (aligned && frustum.intersectsBox(wicketView))
@@ -208,20 +223,20 @@ function frame(now) {
     if (p.z >= 0 && p.floor < 1) {
       camera.layers.disable(2)
     } else if (p.z > -21 || (p.z < -22.5 && !renderer.shadowMap.needsUpdate)) {
-      if (!frustum.intersectsBox(entrance)) camera.layers.disable(p.z > -21 ? 2 : 0)
+      if (!seesStairs) {
+        camera.layers.disable(p.z > -21 ? 2 : 0)
+        if (p.z <= -21) camera.layers.disable(5)
+      }
     }
     // From outside the gate, the vestibule hides the courtyard foliage.
     if (camera.layers.isEnabled(0) && (depth < 29 || (renderer.shadowMap.needsUpdate && !light.outside)))
       camera.layers.enable(4)
     else camera.layers.disable(4)
-    fast.value = motion
-    setDetail(q.detail)
+    prepareView(camera, frustum, renderer.shadowMap.needsUpdate, depth)
     resolution(q)
-    draw(motion, q)
+    draw(q)
     state.lighting = state.moved = state.instant = false
     frame.drawn = now
-    if (!motion) refine = false
-    if (moving) refine = true
   }
   requestAnimationFrame(frame)
 }
