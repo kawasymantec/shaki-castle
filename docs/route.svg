@@ -69,10 +69,10 @@
     <path d="M747.3215 467.2256L817 448H847" stroke="#c8af80" stroke-width="1.6" fill="none"/>
     <circle cx="747.3215" cy="467.2256" r="4.2" fill="#ffe0a4"/>
     <text x="859" y="455" font-size="22" text-anchor="start">両開き扉</text>
-    <g transform="translate(369 180)">
+    <g transform="translate(369 172)">
       <text font-family="Georgia,serif" font-size="23" fill="#efc783" letter-spacing="2">03</text>
       <text x="55" font-family="'Yu Mincho','Hiragino Mincho ProN','Noto Serif CJK JP',serif" font-size="30" fill="#ffe1a7">地下牢への道</text>
-      <text y="45" font-size="21">柱を4本過ぎたら左の階段へ。</text><text y="78" font-size="21">踊り場を経て暗い道を緩く右へ。</text><text y="111" font-size="21">突き当たりを左折して右の扉へ。</text>
+      <text y="36" font-size="21">柱を4本過ぎたら左の階段へ。</text><text y="66" font-size="21">踊り場を経て暗い道を緩く右へ。</text><text y="96" font-size="21">突き当たりを左折して右の扉へ。</text>
     </g>
     <g transform="translate(80 540)">
       <text font-family="Georgia,serif" font-size="23" fill="#efc783" letter-spacing="2">02</text>

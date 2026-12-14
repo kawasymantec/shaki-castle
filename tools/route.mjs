@@ -24,7 +24,7 @@ export function routeSheet() {
     return `<g transform="translate(${x} ${y})">
       <text font-family="Georgia,serif" font-size="23" fill="#efc783" letter-spacing="2">${num}</text>
       <text x="55" font-family="${serif}" font-size="30" fill="#ffe1a7">${title}</text>
-      ${lines.map((t, i) => `<text y="${45 + i * 33}" font-size="21">${t}</text>`).join('')}
+      ${lines.map((t, i) => `<text y="${num === '03' ? 36 + i * 30 : 45 + i * 33}" font-size="21">${t}</text>`).join('')}
     </g>`
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" viewBox="0 0 1080 1500" width="1080" height="1500" role="img" aria-labelledby="title desc">
@@ -59,7 +59,7 @@ export function routeSheet() {
     ${leader(jailPoint(door.x, door.z), 540, 435, '牢屋の扉')}
     ${leader([axis, -26.5], 853, 413, '柱廊')}
     ${leader([axis, gate.z], 859, 455, '両開き扉')}
-    ${caption(369, 180, '03', '地下牢への道', [
+    ${caption(369, 172, '03', '地下牢への道', [
       '柱を4本過ぎたら左の階段へ。',
       '踊り場を経て暗い道を緩く右へ。',
       '突き当たりを左折して右の扉へ。',
