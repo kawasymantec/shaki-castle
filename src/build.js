@@ -173,6 +173,7 @@ export async function loadMaterials(compact) {
   surface('stone', 2, { map: mats.rock.map, color: 0xccbda0, roughness: 0.84 })
   surface('shade', 1, { color: 0x110b08 })
   surface('lit', 1, { color: 0xffdda1, emissive: 0xffaf54 })
+  surface('opal', 1, { color: 0xffde95, emissive: 0xffc177, emissiveIntensity: 2.84, roughness: 0.28 })
   surface('skylight', 1, { color: 0x000000, emissive: 0xcceaff })
   surface('glass', 0.36, { side: T.DoubleSide, color: 0x43271d, emissive: 0xfe7623 })
   await Promise.all(
@@ -224,6 +225,22 @@ export function inApproach(build) {
 export const movingPanel = new T.Group()
 export const gatePanels = [new T.Group(), new T.Group()]
 const moving = { panel: movingPanel, firstLeaf: gatePanels[0], secondLeaf: gatePanels[1] }
+// One movable iron batch per cell, in the same coordinate frame as
+// the fixed grilles. Bounds include both ends of the short slide.
+export function cellSlider(index, draw) {
+  const previous = zone
+  zone = 'slider' + index
+  const slider = new T.Group()
+  moving[zone] = slider
+  scene.add(slider)
+  try {
+    draw()
+  } finally {
+    zone = previous
+  }
+  return slider
+}
+
 export function inCellar(buildStairs, buildRooms, buildPanel, buildDescent, buildLeaf) {
   try {
     zone = 'stairwell'
@@ -306,7 +323,7 @@ export function grid(name, nu, nv, point, tint = 1) {
     (name === 'leaf' && start % 12 !== 0) ||
     (name === 'wood' && extent < 0.32) ||
     (name === 'iron' && extent < 0.28) ||
-    (nu > 3 && extent + span < 0.22)
+    (nu > 3 && extent + span < 0.22 && name !== 'opal' && name !== 'clay')
   )
     return
   // Use matching subdivisions on both sides of the arched openings.
@@ -473,6 +490,7 @@ export function finish() {
   const simple = new Map()
   for (const [key, b] of batches) {
     const name = b.name
+    const slider = b.zone.startsWith('slider')
     const geo = new T.BufferGeometry()
     for (const [key, values, n] of [
       ['position', b.p, 3],
@@ -490,6 +508,7 @@ export function finish() {
       const recess =
         b.zone === 'approach' ? 0.06 : clamp(max(abs(x) - halfWidth + 0.1, abs(z) - halfLength + 0.1) / 4)
       const dungeon =
+        slider ||
         b.zone === 'cellar' ||
         b.zone === 'panel' ||
         b.zone === 'descent' ||
@@ -523,7 +542,7 @@ export function finish() {
       }
       if (name === 'grass') shade *= 0.57
       if (name === 'iron' && dungeon)
-        shade = b.zone === 'cellar' || b.zone === 'panel' || z < -30 ? 0.67 : 1.91
+        shade = slider || b.zone === 'cellar' || b.zone === 'panel' || z < -30 ? 0.67 : 1.91
       if (name !== 'lit') for (let k = 0; k < 3; k++) b.color[t + k] *= shade
       if (b.zone === 'cellar' || b.zone === 'panel') windowLight(x, y, z, b.color, t)
       let energy = 0
@@ -553,7 +572,10 @@ export function finish() {
     let quick = material
     // The reduced shader expects world-space vertices. Keep the animated
     // door on the regular material so its hinge also works in light mode.
-    if (!moving[b.zone] && !['pave', 'flag', 'tile', 'lit', 'glass', 'skylight'].includes(name)) {
+    if (
+      !moving[b.zone] &&
+      !['pave', 'flag', 'tile', 'lit', 'opal', 'transom', 'glass', 'skylight'].includes(name)
+    ) {
       if (!simple.has(material)) simple.set(material, diffuse(material, scene.fog, glow))
       quick = simple.get(material)
     }
@@ -561,7 +583,7 @@ export function finish() {
     if (b.zone === 'stairwell' || b.zone === 'firstLeaf' || b.zone === 'secondLeaf') mesh.layers.set(1)
     if (b.zone === 'approach') mesh.layers.set(3)
     if (b.zone === 'outside' && ['bark', 'leaf', 'blade', 'grass'].includes(name)) mesh.layers.set(4)
-    if (b.zone === 'cellar' || b.zone === 'panel' || b.zone === 'descent') mesh.layers.set(2)
+    if (slider || b.zone === 'cellar' || b.zone === 'panel' || b.zone === 'descent') mesh.layers.set(2)
     mesh.name = name
     mesh.castShadow =
       b.zone !== 'cellar' &&
@@ -573,9 +595,20 @@ export function finish() {
     const bounds = geo.boundingBox
     // Include the vertex shader's maximum displacement in the culling bounds.
     if (name === 'leaf' || name === 'blade') bounds.expandByScalar(0.06)
+    if (slider) bounds.expandByScalar(1.45)
     mesh.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
     const layer = mesh.layers.mask
-    lods.push({ mesh, full: geo, balanced, lite, material, quick, bounds, layer, zone: b.zone })
+    lods.push({
+      mesh,
+      full: geo,
+      balanced,
+      lite,
+      material,
+      quick,
+      bounds,
+      layer,
+      zone: slider ? 'cellar' : b.zone,
+    })
     mesh.matrixAutoUpdate = false
     if (moving[b.zone]) moving[b.zone].add(mesh)
     else scene.add(mesh)

@@ -4,7 +4,7 @@ import { crafts } from './crafts.js'
 import { compositor } from './post.js'
 import { createNightVision } from './night-vision.js'
 import { door, hingeZ, prisonRoom } from './cellar-plan.js'
-import { doorPanel, dungeon } from './cells.js'
+import { doorPanel, dungeon, updateGrilles } from './cells.js'
 import { stairwell, descent, leaf } from './descent.js'
 import { gate, aisle, doubleDoor, advanceGate, jailPoint } from './descent-plan.js'
 import { plants } from './plants.js'
@@ -283,6 +283,7 @@ function frame(now) {
     if (camera.layers.isEnabled(0) && (depth < 29 || (renderer.shadowMap.needsUpdate && !light.outside)))
       camera.layers.enable(4)
     else camera.layers.disable(4)
+    if (inCells) updateGrilles(p)
     watch.update(camera, frustum, p, state.hour, renderer.shadowMap.needsUpdate)
     prepareView(camera, frustum, renderer.shadowMap.needsUpdate, depth)
     resolution(q)

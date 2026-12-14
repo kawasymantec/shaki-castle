@@ -33,7 +33,7 @@ export function cellarSheet() {
     <text x="682" y="1220" font-size="21">地下牢への道順</text>
     <g font-size="20">
       <text x="68" y="1313" fill="#efd29b">通路の推定</text>
-      <text x="207" y="1313">柱は左右4本ずつとし、正面の階段と脇道は見える範囲を描きました。</text>
+      <text x="207" y="1313">左右の柱は4本ずつ。正面の下り階段の右に上り4段を設けました。</text>
       <text x="68" y="1354" fill="#efd29b">地下牢</text>
       <text x="207" y="1354">牢の総数や和田の位置、各通路の長さと方角は推定です。</text>
     </g>

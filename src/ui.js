@@ -326,7 +326,8 @@ export function initUI(setWater) {
         localStorage.setItem(key, state.quality)
       } catch {}
     }
-  setHour(state.hour)
+  const hour = new URLSearchParams(location.search).get('hour')
+  setHour(hour !== null && Number(hour) >= 0 && Number(hour) < 24 ? Number(hour) : state.hour)
   $('#mapBtn').onclick = () => openMap()
   $('#tourBtn').onclick = () => {
     if (tour.active) tour.active = false

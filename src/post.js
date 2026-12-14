@@ -2,7 +2,7 @@ import * as T from 'three'
 import { direction, sunset } from './light.js'
 import { daylight } from './garden.js'
 import { clerestory, jailY } from './cellar-plan.js'
-import { jailAngle, jailPoint } from './descent-plan.js'
+import { gate, jailAngle, jailPoint } from './descent-plan.js'
 export function compositor(renderer, scene, camera) {
   // Reuse one colour/depth pair across all input states.
   const hdr = renderer.extensions.has('EXT_color_buffer_float')
@@ -39,6 +39,8 @@ export function compositor(renderer, scene, camera) {
       sunset,
       daylight,
       aperture: { value: aperture },
+      galleryMoon: { value: 0 },
+      threshold: { value: new T.Vector4() },
       viewToBeam: { value: viewToBeam },
       windowSize: { value: new T.Vector2(clerestory.w, clerestory.top - clerestory.sill) },
       inPassage: { value: false },
@@ -64,7 +66,8 @@ export function compositor(renderer, scene, camera) {
       uniform mat4 viewToBeam;
       uniform int effects;
       uniform vec3 solar,aperture;
-      uniform float sunset,daylight,night,flare;
+      uniform float sunset,daylight,night,flare,galleryMoon;
+      uniform vec4 threshold;
       float noise(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
       vec3 pos(vec2 uv){
         float z=.05/(1.-.99984375*texture2D(depth,uv).x);
@@ -79,17 +82,18 @@ export function compositor(renderer, scene, camera) {
         // either solar exposure, with falloff towards the distant arch.
         vec2 lensUV=(st-.5)*2.;
         float edgeLoss=dot(lensUV,lensUV);
-        float gain=mix(269.,134.,daylight)/(1.+.045*dot(p,p));
+        float dist2=dot(p,p);
+        float gain=mix(155.,74.,daylight)/(1.+.126*dist2+.009*dist2*dist2);
         // Only the full material shader adds a constant to the lamp term.
         float black=effects==0?0.:.0018;
         float v=max(.0001,signal-black)*gain;
         float value=pow(v/(.76+v),.77);
-        value*=1.23-.53*edgeLoss;
+        value*=.974-.212*edgeLoss;
         float grain=noise(gl_FragCoord.xy+17.3*noise(gl_FragCoord.yx));
-        value+=.094*(grain-.5)+.009*sin(gl_FragCoord.y*2.47);
+        value+=.121*(grain-.5)+.009*sin(gl_FragCoord.y*2.47);
         value=clamp(value,0.,1.);
-        return vec3(.002,.018,.009)+vec3(.39,.98,.54)*value
-          +vec3(.63,.06,.46)*smoothstep(.58,1.,value);
+        vec3 phosphorColor=vec3(.004,.041,.075)+vec3(.049,.789,.72)*value;
+        return mix(phosphorColor,vec3(.95,1.,.955),smoothstep(.073,.296,signal));
       }
       // Clip the view ray to the lit air, stopping at the scene depth.
       // One analytic intersection, no ray marching or extra render pass.
@@ -164,6 +168,14 @@ export function compositor(renderer, scene, camera) {
           vec2 d=max(abs(offset)*aperture.z-windowSize*vec2(.4,.33),vec2(0.));
           float halo=1./(1.+18.*dot(d,d));
           c+=vec3(.55,.8,1.)*halo*(.04+.19*daylight+.094*night);
+          c+=night*vec3(.32,.66,.42)/(1.+3.35*dot(d,d));
+        }
+        // Cool courtyard light stops at the recessed timber screen.
+        if(galleryMoon>0.){
+          float falloff=smoothstep(.295,1.32,dot(threshold,vec4(p,1.)));
+          float luma=dot(c,vec3(.33,.53,.14));
+          vec3 moon=vec3(.07,1.1,2.51)*luma+vec3(.001,.014,.047);
+          c=mix(c,moon,galleryMoon*falloff*(1.-smoothstep(.13,.62,luma)));
         }
         float signal=dot(c,vec3(.4,.48,.12));
         c=mix(vec3(dot(c,vec3(.25,.66,.09))),c,.99);
@@ -197,6 +209,16 @@ export function compositor(renderer, scene, camera) {
     lens.y = Math.tan((camera.fov * Math.PI) / 360)
     lens.x = lens.y * camera.aspect
     camera.updateMatrixWorld()
+    const offset = camera.position.z - gate.z
+    const strength =
+      (1 - daylight.value) *
+      (1 - T.MathUtils.smoothstep(Math.hypot(camera.position.x - gate.x, offset), 4.97, 9)) *
+      (1 - T.MathUtils.smoothstep(camera.position.y, 2.52, 3.75))
+    shader.uniforms.galleryMoon.value = strength
+    if (strength > 0) {
+      const m = camera.matrixWorld.elements
+      shader.uniforms.threshold.value.set(m[2], m[6], m[10], offset)
+    }
     shader.uniforms.night.value = vision.night
     shader.uniforms.flare.value = vision.flare
     aperture.set(0, 0, 0)

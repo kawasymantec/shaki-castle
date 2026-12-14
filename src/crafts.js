@@ -63,6 +63,52 @@ function metalwork() {
   })
   lattice.wrapS = lattice.wrapT = T.RepeatWrapping
   mats.glass.emissiveMap = lattice
+  // Four timber lights above the north door. A single filtered map
+  // keeps the thin octagons readable even across the courtyard.
+  const transom = canvasMap(1152, 384, (c) => {
+    const light = c.createRadialGradient(350, 320, 10, 500, 260, 780)
+    light.addColorStop(0, '#ffc68b')
+    light.addColorStop(0.58, '#ca9672')
+    light.addColorStop(1, '#604239')
+    c.fillStyle = light
+    c.fillRect(0, 0, 1152, 384)
+    c.strokeStyle = '#21160f'
+    c.lineWidth = 4
+    for (let j = -1; j <= 12; j++)
+      for (let i = -1; i <= 36; i++) {
+        c.beginPath()
+        for (let k = 0; k < 8; k++) {
+          const t = (PI * (k + 0.5)) / 4
+          c.lineTo((i + 0.5) * 32 + 17.34 * cos(t), (j + 0.5) * 32 + 17.34 * sin(t))
+        }
+        c.closePath()
+        c.stroke()
+        c.lineWidth = 2.4
+        c.strokeRect(i * 32 + 9, j * 32 + 9, 14, 14)
+        c.lineWidth = 4
+      }
+  })
+  surface('transom', 1, {
+    map: transom,
+    emissiveMap: transom,
+    emissive: 0xffdbb4,
+    emissiveIntensity: 0.329,
+    side: T.DoubleSide,
+  })
+  // Honed limestone has much less contrast than the rough wall stone.
+  const limestone = canvasMap(512, 512, (c) => {
+    c.fillStyle = '#bcaa93'
+    c.fillRect(0, 0, 512, 512)
+    c.globalAlpha = 0.26
+    c.drawImage(mats.rock.map.image, 0, 0, 512, 512)
+    c.globalAlpha = 0.31
+    c.strokeStyle = '#6c5945'
+    c.lineWidth = 0.8
+    for (let j = 0; j < 6; j++)
+      for (let i = -1; i < 4; i++) c.strokeRect(i * 128 + (j % 2) * 64, (j * 512) / 6, 128, 512 / 6)
+  })
+  limestone.wrapS = limestone.wrapT = T.RepeatWrapping
+  surface('sandstone', 3.6, { map: limestone, roughness: 0.89 })
   mats.iron.map = mats.rock.map
   mats.iron.color.set(0x564536)
 }

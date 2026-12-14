@@ -17,6 +17,7 @@ import {
 import {
   levels,
   axis,
+  bayCenters,
   gate,
   gateSide,
   doubleDoor,
@@ -115,9 +116,9 @@ export const descentViews = [
     level: 5,
     title: '柱廊の分岐',
     x: axis,
-    z: junction + 2.04,
+    z: junction + 1.83,
     yaw: 0,
-    pitch: -0.212,
+    pitch: -0.102,
   },
   {
     id: 'landing',
@@ -169,7 +170,15 @@ export const descentViews = [
     yaw: 0,
     pitch: -0.144,
   },
-  { id: 'dark', level: 5, title: '暗い地下通路', x: foot - 1.04, z: junction, yaw: -PI / 2, pitch: -0.111 },
+  {
+    id: 'dark',
+    level: 5,
+    title: '暗い地下通路',
+    x: foot - 0.512,
+    z: junction,
+    yaw: -PI / 2 - 0.137,
+    pitch: -0.085,
+  },
   {
     id: 'bend',
     pin: arc[4],
@@ -182,16 +191,62 @@ export const descentViews = [
   },
 ]
 export const descentDetails = [
+  {
+    id: 'after-turn',
+    title: '左折後の格子',
+    level: 5,
+    x: elbow[0],
+    z: elbow[1] + 2.364,
+    yaw: -PI,
+    pitch: -0.109,
+  },
+  {
+    id: 'sash',
+    title: '突き当たりのアーチ窓',
+    level: 5,
+    x: elbow[0] + 3.122,
+    z: junction,
+    yaw: -PI / 2 - 0.045,
+    pitch: -0.092,
+  },
+  { id: 'north-door', title: '北回廊の扉', level: 1, x: axis - 0.704, z: -18.041, yaw: -0.01, pitch: -0.017 },
+  {
+    id: 'bays',
+    title: '柱廊の三連アーチ',
+    level: 5,
+    x: axis + 2.36,
+    z: bayCenters[1],
+    yaw: -PI / 2,
+    pitch: -0.138,
+  },
+  {
+    id: 'look-up',
+    title: '階段下から見上げる',
+    level: 5,
+    x: foot + 0.38,
+    z: junction,
+    yaw: PI / 2,
+    pitch: 0.418,
+  },
+  {
+    id: 'flight',
+    title: '左階段の上から',
+    level: 5,
+    x: landing - 0.38,
+    z: junction,
+    yaw: -PI / 2,
+    pitch: -0.315,
+  },
   prisonView('window', '明かり取りの窓', passageX, door.z + 1.55, 0, 0.055),
-  { id: 'colonnade', level: 5, title: '地下への柱廊', x: axis, z: gate.z - 1.11, yaw: 0, pitch: -0.038 },
+  { id: 'colonnade', level: 5, title: '地下への柱廊', x: axis, z: gate.z - 3.74, yaw: 0, pitch: -0.068 },
   { id: 'left', level: 5, title: '左の下り階段', x: axis, z: junction, yaw: -PI / 2, pitch: -0.34 },
   {
     id: 'elbow',
     level: 5,
     title: '突き当たり',
-    x: elbow[0] + 0.45,
+    x: elbow[0] + 0.967,
     z: elbow[1],
-    yaw: -PI * 0.762,
+    yaw: -PI * 0.663,
     pitch: -0.108,
   },
 ]
@@ -203,7 +258,7 @@ export const places = [
   { id: 'water', level: 1, title: '水盤のテラス', x: 0, z: pool.z + 1.87, yaw: 0, pitch: 0.014 },
   { id: 'arch', level: 1, title: '石の回廊', x: galleryX, z: 17.49, yaw: 0, pitch: -0.093 },
   approachPlace('gate', '大門の間', worldPoint(-0.42, 28.94), 0.066, 0.11, 1),
-  { id: 'stairs', level: 1, title: '地下への両開き扉', x: axis, z: -galleryZ, yaw: 0, pitch: -0.146 },
+  { id: 'stairs', level: 1, title: '地下への両開き扉', x: axis, z: -galleryZ, yaw: 0, pitch: -0.027 },
   ...descentViews,
   {
     id: 'monitor',
@@ -218,7 +273,7 @@ export const places = [
   { id: 'north', level: 2, title: '北のバルコニー', x: -8.25, z: -18.48, yaw: PI - 0.446, pitch: -0.246 },
   prisonView('corridor', '地下通路', passageX, passageZ - 0.83, 0, -0.07),
   prisonView('door', '牢屋の扉', passageX, door.z, PI / 2, -0.084),
-  prisonView('jail', '地下牢', 3.06, -43.48, 1.55, -0.087),
+  prisonView('jail', '地下牢', 3.03, -42.96, 0.957, -0.198),
   prisonView('cell', '牢室', 10.43, -49, 3.42, -0.085),
   prisonView('wada', '和田の牢', 17.45, -48.72, 3.58, -0.1),
   prisonView('chamber', '拷問室', 20.39, -43.68, 1.78, -0.204),
@@ -493,11 +548,23 @@ export function startTour(start = 'entrance') {
   teleport(places.find((d) => d.id === start))
   tour.segment = path.findIndex(([x, z]) => x === player.x && z === player.z)
   tour.start = tour.distance = lengths[tour.segment]
+  // The short walk begins one pace outside the arcade. Keep the map
+  // destination close enough to operate the doors immediately.
+  tour.entering = start === 'stairs'
+  if (tour.entering) teleport(descentDetails.find((d) => d.id === 'north-door'))
   tour.active = true
 }
 export function advanceTour(dt) {
   if (!tour.active) return
   const p = player
+  if (tour.entering) {
+    const [x, z] = path[tour.segment]
+    const distance = Math.hypot(x - p.x, z - p.z)
+    const step = Math.min(distance, dt * 1.39)
+    if (distance > 0) move(((x - p.x) * step) / distance, ((z - p.z) * step) / distance)
+    tour.entering = Math.hypot(x - p.x, z - p.z) > 0.0001
+    return
+  }
   const remaining = lengths.at(-1) - tour.distance
   const v = localPoint(p.x, p.z)[1]
   if (gateSide(p) && p.z < gate.z + 2.54 && doubleDoor.progress < 1) {

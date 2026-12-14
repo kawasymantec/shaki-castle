@@ -8,6 +8,10 @@
 
 [中庭から歩く](https://kawasymantec.github.io/shaki-castle/#garden)　·　[地下通路から歩く](https://kawasymantec.github.io/shaki-castle/#corridor)　·　[扉から覗く](https://kawasymantec.github.io/shaki-castle/#peek)　·　[地下の見取り図を開く](https://kawasymantec.github.io/shaki-castle/#cellar-map)　·　[図だけを見る（SVG）](https://kawasymantec.github.io/shaki-castle/cellar.svg)
 
+[夜の北回廊から自動で歩く](https://kawasymantec.github.io/shaki-castle/?hour=21#descent)　·　[格子欄間と両開き扉](https://kawasymantec.github.io/shaki-castle/?hour=21#north-door)　·　[三連アーチ](https://kawasymantec.github.io/shaki-castle/?hour=21#bays)　·　[左階段を見下ろす](https://kawasymantec.github.io/shaki-castle/?hour=21#flight)　·　[階段下から見上げる](https://kawasymantec.github.io/shaki-castle/?hour=21#look-up)
+
+[アーチ窓と板戸](https://kawasymantec.github.io/shaki-castle/#elbow)　·　[左折後の縦格子](https://kawasymantec.github.io/shaki-castle/#after-turn)　·　[格子の並ぶ牢屋部屋](https://kawasymantec.github.io/shaki-castle/?hour=21#jail)
+
 [踊り場から暗視の区間を自動で歩く](https://kawasymantec.github.io/shaki-castle/#night-vision)　·　[階段下の暗視カメラ](https://kawasymantec.github.io/shaki-castle/#dark)　·　[牢屋前の高窓](https://kawasymantec.github.io/shaki-castle/#window)
 
 [![夕暮れの中庭と石の回廊](./courtyard.jpg)](https://kawasymantec.github.io/shaki-castle/#garden)
@@ -25,8 +29,8 @@ WebGL 2 対応のブラウザーで開いてください。スマートフォン
 - タッチ画面では左下のスティックで歩き、ほかの場所をスワイプして見回します。
 - ブラウザーが標準配列として認識するゲームパッドでは、左スティックで移動し、右で見回せます。
 - M または「見取り図」で階を選び、場所の名前か番号を押すと移動します。水色の矢印は現在地と視線の向きです。金色の点線は散策用の経路です。
-- 一階の「地下への両開き扉」を E か画面のボタンで開け、左右の柱を4本過ぎると分岐です。右は行き止まり。正面には下り階段と脇の通路があります。地下牢へは左の階段を下ります。踊り場の左手には小部屋があります。
-- 左の階段を下り切ると、照明のない細い通路で自動的に緑色の暗視映像に切り替わります。突き当たりを左折し、その先で緩く右へ曲がってください。
+- 一階の「地下への両開き扉」を E か画面のボタンで開け、左右の柱を4本過ぎると分岐です。右は行き止まり。正面では左に下り階段があり、その右に短い上り段と奥へ続く通路があります。地下牢へは左の階段を下ります。踊り場の左手には小部屋があります。
+- 左の階段を下り切ると、照明のない細い通路で自動的に青緑色の暗視映像に切り替わります。突き当たりを左折し、その先で緩く右へ曲がってください。
 - 通路の奥にある高窓に近づくと、一瞬白飛びして通常の映像に戻ります。右手が[覗き穴付きの扉](https://kawasymantec.github.io/shaki-castle/#door)です。引き返すと暗い区間で再び暗視に切り替わります。見取り図の「地下牢」から「踊り場から自動で歩く」を選ぶと、この区間を通って扉まで歩きます。
 - 扉の前で「覗く」（F）を選ぶと、覗き穴に視点が合います。「扉を開ける」（E）を押して前進すると、左手に5室の牢、右の壁沿いに看守の机と椅子が見えます。扉の動く範囲から離れると、同じキーで閉められます。見取り図から室内に直接移動した場合は扉が開いています。
 - [水盤のテラス](https://kawasymantec.github.io/shaki-castle/#water)から中央の小道をまっすぐ進むと、大木の間の石階段で二階へ上がれます。[北のバルコニー](https://kawasymantec.github.io/shaki-castle/#north)からは庭と水盤を一望できます。
@@ -142,7 +146,9 @@ WebGL 2 対応のブラウザーで開いてください。スマートフォン
 
 **視聴時の記憶から取り入れた点**　両開き扉の奥に両側の柱とアーチが続き、分岐で左の階段へ進みます。途中に踊り場と小部屋があり、階段下の暗い通路は突き当たりで左折します。その先で右に約30度曲がって進むと、右手に覗き穴のある扉が見えます。扉から中に入った向きで、左壁に少なくとも5室、右壁沿いに看守用の机と椅子があることです。
 
-**推定した点**　公開資料からは間取り全体を確認できませんでした。柱は左右4本ずつ、左の階段と踊り場は幅約1.67メートル、正面の階段は幅約1.47メートルです。階段下の通路幅は約1.3メートル、階段下から扉までの道のりは約24メートルとし、左手の牢は5室にしました。正面の階段とその脇の通路は暗がりまで歩けます。先の部屋や行き先は設定していません。牢の総数、和田の牢の位置、方角、寸法、階段の位置、奥への経路は推定です。室内を歩けるように各牢の格子の一部を開けており、人物は配置していません。
+**推定した点**　公開資料からは間取り全体を確認できませんでした。柱は左右4本ずつ、左の階段と踊り場は幅約1.67メートル、正面の階段は幅約1.47メートルです。階段下の通路幅は約1.3メートル、階段下から扉までの道のりは約24メートルとし、左手の牢は5室にしました。正面の階段とその脇の通路は暗がりまで歩けます。先の部屋や行き先は設定していません。牢の総数、和田の牢の位置、方角、寸法、階段の位置、奥への経路は推定です。各牢の入口では歩いて出入りできるよう、近づくと格子戸が横に開きます。人物は配置していません。
+
+**提供された写真に合わせた箇所**　北回廊では両開き扉の上の格子欄間、柱廊の一段高い両脇の床、石柱の丸い飾り、吊り照明を立体化しました。分岐では正面の下り階段の右に上り段を設けました。上りは4段と推定しています。左階段の板張り天井と二灯式の壁灯、階段下のアーチ窓と鋲付きの板戸、左折後の縦格子、牢屋のレンガ柱と格子の横桟も写真を参考にしました。窓や板戸の奥と、写真に写らない接続部分は推定です。写真自体は配布物に含めていません。
 
 ### 光と音
 
@@ -167,7 +173,7 @@ npm run offline
 - `node tools/bench.mjs docs` は Chromium のソフトウェア描画で、中庭と地下牢の視点を左右に振るテストです。表示領域を 1280 × 800 に固定し、32 フレームのうち最初の 6 フレームを除いて集計します。操作前、操作中、操作後で描画サイズが一致するかを検証します。`QUALITY=light node tools/bench.mjs docs` で軽量モードも測れます。大門の通路では３種類の画質で視点を元に戻し、画素の一致と停止後に再描画がないことを確認します。実機の GPU 性能はこの数値からは分かりません。
 - 中庭の寸法、水盤、植栽と石階段の配置は src/court-plan.js にまとめ、立体・歩行判定・各階の見取り図から参照しています。
 - 入口の配置と経路は src/approach-plan.js、大門の間と中庭を結ぶ通路は src/passage.js、村と外壁は src/approach.js にあります。自動歩行と見取り図は同じ経路を使います。src/approach-art.js の図を tools/route.mjs でも使い、全体の経路図を route.svg に出力します。
-- 両開き扉から地下牢までの配置、立体、見取り図は src/descent-plan.js、src/descent.js、src/descent-art.js にあります。地下牢の配置は src/cellar-plan.js、立体は src/cells.js、見取り図は src/cellar-art.js から生成します。通常のビルドで tools/plan.mjs の印刷用レイアウトも cellar.svg に出力します。
+- 両開き扉から地下牢までの配置、立体、見取り図は src/descent-plan.js、src/north-hall.js、src/descent.js、src/dark-passage.js、src/descent-art.js にあります。地下牢の配置は src/cellar-plan.js、立体は src/cells.js、見取り図は src/cellar-art.js から生成します。通常のビルドで tools/plan.mjs の印刷用レイアウトも cellar.svg に出力します。
 - 質感のデータは public/art に加工済みの状態で含まれています。tools/textures.sh は原素材から再加工する際の参考スクリプトです。通常のビルドで実行する必要はありません。
 
 モデルを変更して監視室の画像を撮り直す場合は、Chromium を用意して `node tools/monitor-views.mjs` を実行します。撮影位置と向きは [tools/monitor-views.mjs](tools/monitor-views.mjs) にあります。既存の画像を使う場合、この手順は不要です。

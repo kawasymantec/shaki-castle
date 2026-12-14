@@ -4,8 +4,12 @@ import { wings, halfLength, gallery } from './court-plan.js'
 // belong to the next bay east of the former entrance.
 const north = wings.find((w) => w.name === 'north').bays
 export const entry = north[north.findIndex((b) => b.landing) + 1]
-export const gate = { x: entry.center, z: -halfLength - gallery.wall - 0.34, half: 1.04, height: 2.53 }
+export const gate = { x: entry.center, z: -halfLength - gallery.wall - 0.34, half: 0.79, height: 2.09 }
 export const columns = [-23.92, -26.59, -29.26, -31.93]
+// Four stone piers frame three raised, interconnected side bays.
+export const galleryBay = { pier: 1.53, thickness: 0.62, wall: 3.54, rise: 0.414, tread: 0.255 }
+export const platformEdge = galleryBay.pier - galleryBay.thickness / 2
+export const bayCenters = columns.slice(1).map((z, i) => (z + columns[i]) / 2)
 export const axis = gate.x
 export const junction = -34.55
 export const aisle = 2.12,
@@ -23,8 +27,15 @@ const stairScale = 2 / 3
 export const westHalf = reach * stairScale
 export const roomEntryZ = junction + westHalf
 export const sideRoom = { x: landing, z: roomEntryZ + 1.66, half: 1.74, depth: 3.32 }
-export const front = { x: axis - 1.02, half: 1.1 * stairScale, end: joinNorth - 7.75 }
-export const farWalk = { x: axis + 1.28, half: 0.84, end: joinNorth - 9.25 }
+export const front = { x: axis - 0.89, half: 1.1 * stairScale, end: joinNorth - 7.75 }
+export const farWalk = {
+  x: axis + 1.01,
+  half: 0.89,
+  end: joinNorth - 9.25,
+  steps: 4,
+  rise: 0.147,
+  tread: 0.34,
+}
 export const stairRise = 0.174
 export const levels = [0, 12 * stairRise, 25 * stairRise]
 export const tunnelHalf = 0.66
@@ -105,12 +116,26 @@ export function tunnelAt(x, z, margin = 0.23) {
   return false
 }
 
-// Distance below the first-floor paving. Undefined means solid masonry.
-// The landing, cross aisle and two stairs meet without a step in height.
+// Signed depth below the gallery. Negative values are steps up.
+function platformDepth(u, z, r) {
+  const { pier, thickness, wall, rise, tread } = galleryBay
+  if (u > wall - r || z > columns[0] - thickness / 2 - r || z < columns.at(-1) + thickness / 2 + r) return
+  if (u < pier + thickness / 2 + r && columns.some((c) => Math.abs(z - c) < thickness / 2 + r)) return
+  if (u >= platformEdge) return -rise
+  if (!bayCenters.some((c) => Math.abs(z - c) < 0.52)) return
+  return -rise * fraction((u - platformEdge + tread) / tread)
+}
 export function depthBelow(x, z) {
   const u = Math.abs(x - axis),
     back = gate.z - z,
     r = 0.23
+  if (
+    z >= columns.at(-1) - galleryBay.thickness / 2 - r &&
+    z <= columns[0] + galleryBay.thickness / 2 + r &&
+    u > platformEdge - r &&
+    u < galleryBay.wall + 0.5
+  )
+    return platformDepth(u, z, r)
   if (z > joinSouth - r && x > westTop) {
     if (u > aisle - r || (back < r && u > gate.half - r)) return
     if (
@@ -120,13 +145,13 @@ export function depthBelow(x, z) {
         (doubleDoor.open && Math.abs(u - gate.half) < 0.313))
     )
       return
-    if (columns.some((v) => Math.abs(z - v) < 0.51 && u > 0.97)) return
     return 0
   }
   if (z < joinNorth + r && x >= westTop) {
     if (within(x, front.x, front.half - r) && z >= front.end - 0.96)
       return levels[2] * fraction((joinNorth - z) / 7.75)
-    if (within(x, farWalk.x, farWalk.half - r) && z >= farWalk.end + 0.55) return 0
+    if (within(x, farWalk.x, farWalk.half - r) && z >= farWalk.end + 0.55)
+      return -farWalk.steps * farWalk.rise * fraction((joinNorth - z) / (farWalk.steps * farWalk.tread))
     return
   }
   if (x >= westTop && x <= eastEnd - r && within(z, junction, reach - r)) {
@@ -152,6 +177,7 @@ export function depthBelow(x, z) {
 
 export function descentName(x, z) {
   if (x <= foot) return '暗い地下通路'
+  if (z < columns[0] && z > columns.at(-1) && Math.abs(x - axis) < galleryBay.wall) return '地下への柱廊'
   if (z > roomEntryZ && x < westTop) return '踊り場の小部屋'
   if (x <= westTop) {
     if (x <= landingStart && x >= landingEnd) return '踊り場'

@@ -3,12 +3,16 @@ import { FogExp2, Raycaster, Vector3 } from 'three'
 import { scene, surface, inCellar, finish, setDetail, gatePanels, movingPanel } from '../src/build.js'
 import { low } from '../src/court.js'
 import { descent, stairwell, leaf } from '../src/descent.js'
-import { dungeon, doorPanel, jailY } from '../src/cells.js'
+import { dungeon, doorPanel, jailY, updateGrilles } from '../src/cells.js'
 import {
   gate,
   axis,
   junction,
   columns,
+  bayCenters,
+  galleryBay,
+  farWalk,
+  foot,
   front,
   depthBelow,
   joinNorth,
@@ -24,12 +28,13 @@ import {
   passageZ,
   jailPoint,
 } from '../src/descent-plan.js'
-import { clerestory, door } from '../src/cellar-plan.js'
+import { clerestory, door, cells } from '../src/cellar-plan.js'
 
 // Inspect the rendered surfaces independently of the walking boundaries.
 for (const name of [
   'wall',
   'flag',
+  'sandstone',
   'rubble',
   'wood',
   'brick',
@@ -40,6 +45,8 @@ for (const name of [
   'gold',
   'rock',
   'lit',
+  'opal',
+  'transom',
   'skylight',
   'glass',
   'clay',
@@ -62,10 +69,49 @@ for (const level of [0, 1, 2]) {
     return ray.intersectObjects(scene.children, true)[0]
   }
   for (const s of [-1, 1]) {
-    const x = axis + s * gate.half * 0.5
+    const x = axis + s * gate.half * 0.28
     assert.equal(first(eye([x, gate.z + 0.7]), eye([x, gate.z - 0.7]))?.object.name, 'door')
+    const highEye = (z) => eye([x, z], low + 0.817)
+    assert.equal(first(highEye(gate.z + 0.46), highEye(gate.z - 0.46))?.object.name, 'transom')
+    for (const z of bayCenters) {
+      const stop = eye([axis + s * 2.62, z], low + galleryBay.rise)
+      assert.ok(!first(eye([axis, z]), stop), 'Opening under a side arch is blocked')
+      const ground = first(stop, stop.clone().add(new Vector3(0, -2, 0)))
+      assert.ok(ground && Math.abs(ground.distance - 1.64) < 0.01, 'Wrong height on the raised side gallery')
+    }
     for (const z of columns)
-      assert.equal(first(eye([axis, z]), eye([axis + s * 1.85, z]))?.object.name, 'blocks')
+      assert.equal(
+        first(eye([axis, z], low - 0.42), eye([axis + s * 1.85, z], low - 0.42))?.object.name,
+        'rubble',
+      )
+  }
+  for (let i = 0; i < farWalk.steps; i++) {
+    const a = eye([farWalk.x, joinNorth - (i + 0.5) * farWalk.tread])
+    const tread = first(a, a.clone().add(new Vector3(0, -2, 0)))
+    assert.ok(
+      tread && Math.abs(1.64 - tread.distance - (i + 1) * farWalk.rise) < 0.01,
+      'Missing rising tread',
+    )
+  }
+  const fromBottom = eye([foot + 0.1, junction], jailY)
+  assert.ok(!first(fromBottom, eye([westTop, junction])), 'View up the stair is obstructed')
+  for (const cell of cells) {
+    const { x, z } = cell.opening
+    const fromHall = eye(jailPoint(x, z + 2), jailY),
+      intoCell = eye(jailPoint(x, z - 1), jailY)
+    const slide = (d) => {
+      const [px, pz] = jailPoint(x, z + d)
+      updateGrilles({ x: px, z: pz })
+      scene.updateMatrixWorld()
+    }
+    slide(2)
+    assert.equal(first(fromHall, intoCell)?.object.name, 'iron', 'Grille missing from the hall')
+    for (const side of [-0.45, 0.45]) {
+      slide(side)
+      assert.ok(!first(fromHall, intoCell), 'Sliding grille did not clear the threshold')
+    }
+    slide(-2)
+    assert.equal(first(fromHall, intoCell)?.object.name, 'iron', 'Grille did not close')
   }
   assert.ok(!first(eye([axis, gate.z - 0.23]), eye([axis, junction])))
   assert.ok(!first(eye([landing, junction], low - levels[1]), eye([landing, sideRoom.z], low - levels[1])))
@@ -124,5 +170,5 @@ for (const level of [0, 1, 2]) {
   }
 }
 console.log(
-  'Two door leaves, eight piers, landings, turning clearance and covered passage passed at all three detail levels.',
+  'Transom, two leaves, six side bays, eight piers, rising steps, both flights, tunnel and five sliding grilles passed at all three detail levels.',
 )

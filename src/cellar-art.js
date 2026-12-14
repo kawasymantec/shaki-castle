@@ -39,7 +39,8 @@ export function planMarkup(print = false, opened = false, overview = false) {
   for (const r of walls) g += box(r, wall)
   g += box({ ...clerestory, d: 0.34 }, '#b4edff')
   for (const r of jambs) g += box(r, '#ddc8a1')
-  for (const { bars } of cells) {
+  for (const { bars, opening } of cells) {
+    g += `<path d="M${opening.x - opening.w / 2} ${opening.z}h${opening.w}" stroke="#ffbe68" stroke-width=".15" stroke-dasharray=".18 .095"/>`
     g += box(bars, '#e7d0a0')
     for (let i = -3; i <= 3; i++) g += box({ ...bars, x: bars.x + i * 0.26, w: 0.085, d: 0.38 }, '#e7d0a0')
   }

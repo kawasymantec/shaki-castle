@@ -66,6 +66,8 @@ import {
   toggleGate,
   advanceGate,
   columns,
+  bayCenters,
+  galleryBay,
   junction,
   joinNorth,
   eastEnd,
@@ -117,7 +119,11 @@ const vision = createNightVision()
 for (const x of [...places, ...watchViews, ...descentDetails, watchEntrance]) {
   teleport(x)
   vision.update(p, 0, true)
-  assert.equal(vision.night, Number(['dark', 'elbow', 'bend', 'corridor'].includes(x.id)), x.id)
+  assert.equal(
+    vision.night,
+    Number(['dark', 'sash', 'elbow', 'after-turn', 'bend', 'corridor'].includes(x.id)),
+    x.id,
+  )
   assert.equal(vision.flare, 0, 'Teleport must not fire an exposure transition')
   assert.equal(currentLevel(), x.level)
   move(0.01, 0)
@@ -441,6 +447,21 @@ for (const z of columns) {
     walkTo(axis, z)
   }
 }
+for (const side of [-1, 1]) {
+  const x = axis + side * 2.55
+  for (const z of bayCenters) {
+    walkTo(axis, z)
+    walkTo(x, z)
+    equal(p.floor, low + galleryBay.rise)
+    move(side * 2, 0)
+    assert.ok(Math.abs(p.x - axis) < galleryBay.wall - 0.22, 'Wall behind raised gallery must be solid')
+    walkTo(axis, z)
+    equal(p.floor, low)
+  }
+  walkTo(x, bayCenters.at(-1))
+  walkTo(x, bayCenters[0])
+  walkTo(axis, bayCenters[0])
+}
 walkTo(axis, junction)
 move(14, 0)
 assert.ok(p.x < eastEnd && p.x > eastEnd - 0.32)
@@ -448,9 +469,9 @@ assert.equal(placeName(), '右の袋小路')
 for (const branch of [farWalk, front]) {
   walkTo(branch.x, junction)
   walkTo(branch.x, joinNorth - 3.875)
-  equal(p.floor, branch === front ? low - levels[2] / 2 : low)
+  equal(p.floor, branch === front ? low - levels[2] / 2 : low + farWalk.rise * farWalk.steps)
   move(0, -9)
-  equal(p.floor, branch === front ? jailY : low)
+  equal(p.floor, branch === front ? jailY : low + farWalk.rise * farWalk.steps)
   assert.ok(Math.abs(p.z - branch.end) < 1)
   walkTo(branch.x, junction)
 }

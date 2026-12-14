@@ -1,5 +1,5 @@
-import { at, box, face, post, grid, rand, PI, lamps, world } from './build.js'
-import { passageX, passageZ, tunnelHalf } from './descent-plan.js'
+import { at, box, face, post, grid, rand, PI, lamps, world, cellSlider } from './build.js'
+import { passageX, passageZ, tunnelHalf, jailLocal, jailAngle } from './descent-plan.js'
 import { lamp, arch } from './court.js'
 import {
   cells,
@@ -56,37 +56,60 @@ function ashlar() {
   }
 }
 
-function grille(cell) {
-  // With the sliding leaf drawn back, the cross rail and upright remain
-  // visible from the hall. The clear doorway is 1.28 m wide.
-  const x = -0.64 * cell.side
-  for (let i = -5; i <= 5; i++) {
-    const r = i % 5 === 0 ? 0.039 : 0.019
-    post('iron', x + i * 0.18, 0, 0, r, 2.52, r, 8, 0.78, false)
-    if (i % 5 === 0)
-      for (const y of [0.14, 0.94, 2.4]) {
-        box('iron', x + i * 0.18, y, 0, 0.064, 0.065, 0.149, 1.23)
-      }
+const slidingBars = new Map()
+
+// Open from either direction without changing the original 1.28 m
+// walkable gap. Fully clear the opening before the eye crosses its plane.
+export function updateGrilles(player) {
+  const [x, z] = jailLocal(player.x, player.z)
+  for (const [cell, panel] of slidingBars) {
+    const gate = cell.opening
+    const dx = Math.max(0, Math.abs(x - gate.x) - gate.w / 2)
+    const t = Math.min(1, Math.max(0, (1.53 - Math.hypot(dx, z - gate.z)) / 1.01))
+    const offset = -cell.side * (gate.w + 0.087) * t * t * (3 - 2 * t)
+    panel.position.set(offset * Math.cos(jailAngle), 0, -offset * Math.sin(jailAngle))
   }
-  for (const y of [0.14, 0.94, 2.4]) box('iron', x, y, 0, 1.84, y === 0.94 ? 0.137 : 0.101, 0.11, 0.8, 0.32)
-  for (const s of sides) box('iron', x + s * 0.89, 1.24, 0, 0.077, 2.48, 0.115, 0.67, 0.36)
-  for (let i = -8; i <= 8; i++) post('iron', i * 0.18, 2.49, 0, 0.02, 0.43, 0.02, 6, 0.71, false)
-  box('iron', 0, 2.5, 0, 3.16, 0.089, 0.15, 0.68, 0.33)
-  box('rock', 0, 0.025, 0, 3.18, 0.05, 0.23, 0.72, 0.36)
-  box('blocks', 0, 3.32, 0, 3.34, 0.88, 0.41, 0.76, 0.37)
-  box('rock', 0, 2.84, 0, 3.28, 0.134, 0.53, 0.79, 0.4)
+}
+
+function ironwork(x, z, w, count) {
+  for (let i = 0; i <= count; i++) {
+    const u = x + w * (i / count - 0.5)
+    const size = i === 0 || i === count ? 0.067 : 0.034
+    box('iron', u, 1.32, z, size, 2.56, size, 0.76, 0.41)
+    box('iron', u, 0.291, z, 0.049, 0.415, 0.054, 1.07)
+  }
+  for (const y of [0.081, 0.526, 1.031, 1.52, 2.012, 2.548]) {
+    const thickness = y === 0.526 ? 0.139 : y === 0.081 || y === 2.548 ? 0.086 : 0.04
+    box('iron', x, y, z, w + 0.04, thickness, 0.065, 0.87, 0.34)
+  }
+}
+
+function grille(cell) {
+  const x = cell.bars.x - cell.x,
+    slideX = cell.opening.x - cell.x
+  ironwork(x, 0, cell.bars.w, 8)
+  const panel = cellSlider(cells.indexOf(cell), () => {
+    ironwork(slideX, -0.101, cell.opening.w, 6)
+    box('iron', slideX + cell.side * 0.506, 1.12, -0.041, 0.12, 0.216, 0.058, 1.07)
+  })
+  slidingBars.set(cell, panel)
+  box('iron', 0, 2.595, -0.044, 3.21, 0.075, 0.215, 0.69, 0.35)
+  box('rock', 0, 0.023, 0, 3.18, 0.046, 0.28, 1.09, 0.28)
+  box('stone', 0, 3.192, 0, 3.29, 1.133, 0.396, 2.82, 0.239)
+  box('wood', 0, 2.651, 0, 3.22, 0.11, 0.457, 1.48, 0.27)
+  box('wood', 0, 3.212, 0.204, 3.25, 0.033, 0.023, 1.37, 0.41)
 }
 
 // Bake the pendant pools, edge shading and chair contact into the floor
 // vertices once. No additional shadow maps or per-frame light passes.
 function stoneFloor(r) {
   const cell = cells.includes(r)
-  const spacing = r === passage ? 0.08 : cell ? 0.16 : r === chamber ? 0.18 : 0.27
+  const spacing = r === hall ? 0.073 : r === passage ? 0.08 : cell ? 0.16 : r === chamber ? 0.18 : 0.27
   const offset = cell ? -0.56 * r.side : 0
   const lx = r === chamber ? chair.x : r.x + offset
   const lz = r === chamber ? chair.z : r.z
   grid(
-    cell ? 'rock' : 'flag',
+    r === hall ? 'sandstone' : cell ? 'rock' : 'flag',
     Math.ceil(r.w / spacing),
     Math.ceil(r.d / spacing),
     (u, v) => {
@@ -95,7 +118,18 @@ function stoneFloor(r) {
       const d2 = (x - lx) ** 2 + (z - lz) ** 2
       let value = 0.88
       if (r === hall) {
-        value += 1.25 * Math.exp(-0.43 * ((Math.sin(((x - 3.4) * PI) / 7.2) * 2.3) ** 2 + (z - r.z) ** 2))
+        // Raking amber light crosses the bars. Keep the broad patch
+        // by each cell and soften the crossbar shadows into the aisle.
+        const d = z - cells[0].front.z
+        const u = ((x - 1.6) % 3.6) - 1.8
+        const pool = Math.exp(-(u * u * 0.39 + d * d * 0.267))
+        const stripe = Math.sin(((u + d * 0.43) * PI) / (0.23 + d * 0.022)) ** 2
+        const rails = Math.exp(-((d - 0.88) ** 2) * 62) + Math.exp(-((d - 1.959) ** 2) * 23)
+        value = 1.86 + 2.06 * pool + 0.743 * Math.exp(-0.41 * (z - r.z) ** 2)
+        value *=
+          1 -
+          (0.67 * (1 - stripe) + 0.42 * rails) * Math.exp(-0.34 * d) * Math.min(1, 1.38 * Math.abs(u + 0.967))
+        value *= 0.7 + 0.3 * Math.min(1, Math.min(v, 1 - v) * 12)
         value *= 1 - 0.62 * Math.exp(-((x - desk.x) ** 2 * 0.68 + (z - desk.z) ** 2 * 2.4))
       }
       if (cell) {
@@ -105,7 +139,7 @@ function stoneFloor(r) {
       if (r === chamber) value += 3.6 * Math.exp(-0.77 * d2) * (1 - Math.exp(-6.5 * d2))
       return [x, 0, z, x, -z, 0, 1, 0, value]
     },
-    cell ? '#d3ddf4' : '#e5eaff',
+    r === hall ? '#ffdcac' : cell ? '#e6d2bf' : '#e5eaff',
   )
 }
 
@@ -177,8 +211,8 @@ function watchDesk() {
 
 function hallInterior() {
   for (const { x, z, w, d } of jambs) {
-    box('blocks', x, ceiling / 2, z, w, ceiling, d, 0.94, 0.34)
-    for (const y of [0.143, 2.84]) box('rock', x, y, z, w + 0.1, 0.207, d + 0.1, 0.84, 0.31)
+    box('brick', x, ceiling / 2, z, w, ceiling, d, 1.53, 0.23, 1.71)
+    box('rock', x, 0.116, z, w + 0.051, 0.232, d + 0.051, 0.89, 0.22)
     box('door', x, 3.48, hall.z, 0.29, 0.54, hall.d, 0.54, 0.51)
     for (const beamEnd of [-45.9, -40.5]) {
       box('door', x, 3.1, beamEnd, 0.34, 0.25, 0.89, 0.52, 0.31)
@@ -188,8 +222,11 @@ function hallInterior() {
   }
   for (const c of cells) bay(c)
   for (let i = 0; i < 8; i++) box('wood', hall.x, 3.64, -40.56 - i * 0.74, hall.w, 0.189, 0.13, 0.42, 0.73)
-  for (const x of [5.2, 12.4, 16]) lamp(x, 2.12, -45.77, 0.82, 1.52, true)
-  for (const x of [3.4, 10.6, 17.8]) pendant(x, hall.z, 3.08, 3.61)
+  for (const c of cells) {
+    lamps.push([...world(c.x, 2.86, c.front.z + 0.875), 2.74, false])
+    lamps.push([...world(c.x + 0.48, 2.237, c.front.z - 0.93), 2.53, false])
+  }
+  for (const x of [3.4, 10.6, 17.8]) pendant(x, hall.z, 3.19, 4.64)
   for (const x of [3.83, 12.4, 16]) at(x, 0, -40.66, PI, () => lamp(0, 1.93, 0, 0.96, 1.69, true))
   watchDesk()
 }
