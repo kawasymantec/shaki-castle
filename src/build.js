@@ -1,0 +1,378 @@
+import * as T from 'three'
+
+export const PI = Math.PI,
+  TAU = 2 * PI,
+  { sin, cos, sqrt, abs, min, max, pow } = Math
+let seed = 69971
+export const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+export const rand = (a, b) => a + (b - a) * random()
+export const clamp = (x, a = 0, b = 1) => min(max(x, a), b)
+export const scene = new T.Scene()
+const loader = new T.TextureLoader()
+export const mats = {},
+  sizes = {},
+  heights = {},
+  lamps = []
+export const glow = { value: 1 },
+  time = { value: 0 }
+
+function asset(file) {
+  return globalThis.shakiArt?.[file] ?? './art/' + file
+}
+export async function texture(file, srgb = true) {
+  let tex = await loader.loadAsync(asset(file))
+  if (srgb) tex.colorSpace = T.SRGBColorSpace
+  tex.wrapS = tex.wrapT = T.RepeatWrapping
+  tex.anisotropy = 4
+  return tex
+}
+
+// An extra vertex channel stores the falloff of the fixed wall and garden lanterns.
+export function surface(name, size, params, packed = false, wet = false) {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, ...params })
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uGlow = glow
+    s.vertexShader =
+      'attribute float lamp; varying float vLamp;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = lamp;')
+    s.fragmentShader = 'uniform float uGlow; varying float vLamp;\n' + s.fragmentShader
+    if (name === 'leaf' || name === 'blade') {
+      s.uniforms.uWind = time
+      s.vertexShader =
+        'uniform float uWind;\n' +
+        s.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+        transformed.x+=smoothstep(.1,4.,position.y)*.048*
+          sin(position.z*1.7+position.y*1.47+uWind*1.3);
+        transformed.z+=smoothstep(.1,4.,position.y)*.025*cos(position.x+uWind*.88);
+      `,
+        )
+    }
+    if (packed) {
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `
+        vec3 surfaceData = texture2D(normalMap,vNormalMapUv).rgb;
+        float roughnessFactor = clamp(roughness * surfaceData.b,0.18,1.);
+      `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+        vec2 nXY=surfaceData.rg*2.-1.;
+        normal=normalize(tbn*vec3(nXY*normalScale,sqrt(max(.04,1.-dot(nXY,nXY)))));
+      `,
+        )
+    }
+    if (wet) {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <metalnessmap_fragment>',
+        `
+        float wetness=smoothstep(.18,.54,texture2D(map,vMapUv*.165).r+0.17);
+        roughnessFactor=mix(roughnessFactor,.21,wetness*.8);
+        #include <metalnessmap_fragment>`,
+      )
+    }
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      outgoingLight+=(vLamp<0.?-vLamp:vLamp*uGlow)*(diffuseColor.rgb+0.01)*vec3(1.,.395,.09);
+      #include <opaque_fragment>`,
+    )
+  }
+  m.customProgramCacheKey = () =>
+    name === 'leaf' || name === 'blade' ? 'leaf' : (packed ? 'p' : 's') + (wet ? 'w' : 'd')
+  m.name = name
+  mats[name] = m
+  sizes[name] = size
+  return m
+}
+export async function loadMaterials() {
+  const configs = {
+    rubble: [2.6, 0xfff8f1, 1.05, 1],
+    wall: [3.1, 0xded4cb, 0.9, 1],
+    blocks: [2.4, 0xfff5e6, 0.92, 1],
+    brick: [1.52, 0xe3cdb9, 1, 0.95],
+    roof: [3.6, 0x956550, 0.7, 0.98],
+    rock: [2, 0xeee3d9, 0.85, 1],
+    door: [2.3, 0xc18a64, 0.66, 1],
+    flag: [2.5, 0xfff6e5, 0.72, 0.78],
+    pave: [2.15, 0xf6ead8, 0.83, 0.84],
+    tile: [2.85, 0xedc9a9, 0.79, 1],
+    bark: [1.9, 0x9e805e, 0.96, 1],
+    grass: [4.5, 0x8abc55, 0.7, 1],
+  }
+  await Promise.all(
+    Object.entries(configs).map(async ([name, [size, color, amount, roughness]]) => {
+      const [map, normalMap] = await Promise.all([texture(name + '.webp'), texture(name + '-n.jpg', false)])
+      surface(
+        name,
+        size,
+        { map, normalMap, normalScale: new T.Vector2(amount, amount), color, roughness },
+        true,
+        name === 'pave' || name === 'flag',
+      )
+    }),
+  )
+  surface('wood', 1.5, { map: mats.door.map, color: 0x9b532a, roughness: 0.71 })
+  surface('iron', 1, { color: 0x231c19, metalness: 0.52, roughness: 0.47 })
+  surface('gold', 1, { color: 0xc9924c, metalness: 0.45, roughness: 0.42 })
+  surface('clay', 1.1, { map: mats.rock.map, color: 0xbe5529, roughness: 0.79 })
+  surface('stone', 2, { map: mats.rock.map, color: 0xccbda0, roughness: 0.84 })
+  surface('shade', 1, { color: 0x110b08 })
+  surface('lit', 1, { color: 0xffdda1, emissive: 0xffaf54 })
+  surface('glass', 0.36, { side: T.DoubleSide, color: 0x43271d, emissive: 0xfe7623 })
+  await Promise.all(
+    ['pave', 'flag'].map(async (name) => {
+      heights[name] = new Uint8Array(await (await fetch(asset(name + '.h'))).arrayBuffer())
+    }),
+  )
+}
+
+let frame = [0, 0, 0, 1, 0]
+export function at(x, y, z, angle, fn) {
+  const prev = frame
+  frame = [
+    ...world(x, y, z),
+    frame[3] * cos(angle) - frame[4] * sin(angle),
+    frame[3] * sin(angle) + frame[4] * cos(angle),
+  ]
+  fn()
+  frame = prev
+}
+export function world(x, y, z) {
+  let [a, b, c, d, e] = frame
+  return [a + d * x + e * z, b + y, c + d * z - e * x]
+}
+
+const batches = new Map(),
+  lods = []
+export let motion = false
+export function setMotion(value) {
+  if (motion === value) return
+  motion = value
+  for (const [mesh, full, lite] of lods) {
+    mesh.visible = !motion || lite.index.count > 0
+    mesh.geometry = motion ? lite : full
+  }
+}
+const baseColor = new T.Color()
+export function grid(name, nu, nv, point, tint = 1) {
+  let b = batches.get(name)
+  if (!b) {
+    b = { p: [], n: [], uv: [], color: [], i: [], light: [] }
+    batches.set(name, b)
+  }
+  const [x, y, z, ca, sa] = frame,
+    { p, n, uv, color, i } = b,
+    start = p.length / 3
+  if (typeof tint === 'number') baseColor.setRGB(tint, tint, tint)
+  else baseColor.set(tint)
+  const { r, g, b: blue } = baseColor
+  const size = sizes[name] || 1
+  for (let v = 0; v <= nv; v++)
+    for (let u = 0; u <= nu; u++) {
+      let [a, h, c, s, t, nx, ny, nz, l = 1] = point(u / nu, v / nv)
+      p.push(x + ca * a + sa * c, y + h, z + ca * c - sa * a)
+      uv.push(s / size, t / size)
+      n.push(ca * nx + sa * nz, ny, ca * nz - sa * nx)
+      color.push(l * r, l * g, l * blue)
+      if (v < nv && u < nu) {
+        let k = start + v * (nu + 1) + u
+        i.push(k, k + 1, k + nu + 1, k + nu + 1, k + 1, k + nu + 2)
+      }
+    }
+  // Share the same attribute buffers between the two detail levels. During
+  // software rendering the coarse index buffer omits small trim and grass.
+  if (name === 'blade' || name === 'gold') return
+  const a = start * 3,
+    end = p.length - 3,
+    mid = a + Math.floor(nu / 2) * 3
+  const span = abs(p[mid] - p[a]) + abs(p[mid + 2] - p[a + 2]) + abs(p[mid + 1] - p[a + 1])
+  const extent = abs(p[end] - p[a]) + abs(p[end + 1] - p[a + 1]) + abs(p[end + 2] - p[a + 2])
+  if (
+    (name === 'leaf' && start % 12 !== 0) ||
+    (name === 'wood' && extent < 0.32) ||
+    (name === 'iron' && extent < 0.28) ||
+    (nu > 3 && extent + span < 0.22)
+  )
+    return
+  const stride = name === 'pave' ? 6 : nu >= 6 ? (nu > 15 ? 3 : 2) : 1
+  const sy = name === 'pave' ? 6 : nv >= 3 ? 2 : 1
+  for (let v = 0; v < nv; v += sy)
+    for (let u = 0; u < nu; u += stride) {
+      const k = start + v * (nu + 1) + u,
+        r = k + min(nu - u, stride),
+        step = min(nv - v, sy) * (nu + 1)
+      b.light.push(k, r, k + step, k + step, r, r + step)
+    }
+}
+
+// Axis-aligned surfaces in a local frame, UVs in metres.
+export function face(m, x, y, z, w, h, tint = 1, seg = 1, sy = 1) {
+  grid(
+    m,
+    seg,
+    sy,
+    (u, v) => [x + w * (u - 0.5), y + h * (v - 0.5), z, x + w * (u - 0.5), y + h * (v - 0.5), 0, 0, 1],
+    tint,
+  )
+}
+export function floor(m, x, y, z, w, d, tint = 1, res = 0, relief = 0) {
+  const h = heights[m],
+    s = sizes[m]
+  grid(
+    m,
+    res ? Math.ceil(w / res) : 1,
+    res ? Math.ceil(d / res) : 1,
+    (u, v) => {
+      const X = x + w * (u - 0.5),
+        Z = z - d * (v - 0.5)
+      const bump = relief
+        ? ((h[(Math.floor((Z / s) * 256) & 255) * 256 + (Math.floor((X / s) * 256) & 255)] - 165) * relief) /
+          255
+        : 0
+      return [X, y + bump, Z, X, -Z, 0, 1, 0]
+    },
+    tint,
+  )
+}
+export function box(m, x, y, z, w, h, d, tint = 1, seg = 0) {
+  const a = w / 2,
+    b = h / 2,
+    c = d / 2
+  const count = (v) => (seg ? Math.ceil(v / seg) : 1)
+  for (let sign of [-1, 1]) {
+    grid(
+      m,
+      count(w),
+      count(h),
+      (u, v) => [
+        x + sign * (u - 0.5) * w,
+        y + (v - 0.5) * h,
+        z + sign * c,
+        sign * x + w * u,
+        y + h * v,
+        0,
+        0,
+        sign,
+      ],
+      tint,
+    )
+    grid(
+      m,
+      count(d),
+      count(h),
+      (u, v) => [
+        x + sign * a,
+        y + (v - 0.5) * h,
+        z - sign * (u - 0.5) * d,
+        -sign * z + d * u,
+        y + h * v,
+        sign,
+        0,
+        0,
+      ],
+      tint,
+    )
+    grid(
+      m,
+      count(w),
+      count(d),
+      (u, v) => [
+        x + w * (u - 0.5),
+        y + sign * b,
+        z - sign * (v - 0.5) * d,
+        x + w * u,
+        -sign * z + d * v,
+        0,
+        sign,
+        0,
+      ],
+      tint,
+    )
+  }
+}
+export function post(m, x, y, z, r, h, r2 = r, n = 10, tint = 1, caps = true) {
+  grid(
+    m,
+    n,
+    1,
+    (u, v) => {
+      const a = u * TAU,
+        R = r + (r2 - r) * v
+      return [x + R * sin(a), y + h * v, z + R * cos(a), u * TAU * r, v * h, sin(a), (r - r2) / h, cos(a)]
+    },
+    tint,
+  )
+  if (caps)
+    for (let s of [-1, 1]) {
+      grid(
+        m,
+        n,
+        1,
+        (u, v) => {
+          const a = u * TAU * s,
+            R = (s === 1 ? r2 : r) * (1 - v)
+          return [x + R * sin(a), y + (s === 1 ? h : 0), z + R * cos(a), R * sin(a), R * cos(a), 0, s, 0]
+        },
+        tint,
+      )
+    }
+}
+export function finish() {
+  // Split the meshes by material to keep the number of draw calls independent of bay count.
+  for (const [name, b] of batches) {
+    const geo = new T.BufferGeometry()
+    for (const [key, values, n] of [
+      ['position', b.p, 3],
+      ['normal', b.n, 3],
+      ['uv', b.uv, 2],
+    ]) {
+      geo.setAttribute(key, new T.Float32BufferAttribute(values, n))
+    }
+    const l = new Float32Array(b.p.length / 3)
+    for (let j = 0; j < l.length; j++) {
+      const t = 3 * j,
+        x = b.p[t],
+        y = b.p[t + 1],
+        z = b.p[t + 2]
+      const recess = clamp(max(abs(x) - 13.9, abs(z) - 17.9) / 4)
+      const dungeon = z < -21.58 && abs(x) < 6 && y < 4.3
+      const az = dungeon ? 0.138 : 1 - recess * 0.61
+      const child = pow(clamp(1 - abs(y - 0.38) / 0.75), 3)
+      let shade = az * (1 - 0.44 * child * recess)
+      if (name === 'brick' || name === 'rubble') shade *= 1 - 0.34 * clamp((y - 8) * 1.6)
+      if (name === 'grass') shade *= 0.57
+      if (name === 'iron' && dungeon) shade = 1.91
+      if (name !== 'lit') for (let k = 0; k < 3; k++) b.color[t + k] *= shade
+      let energy = 0
+      for (const a of lamps) {
+        const dx = a[0] - x,
+          dz = a[2] - z
+        if (abs(dx) > 4 || abs(dz) > 4) continue
+        const dy = a[1] - y,
+          d2 = dx * dx + dy * dy + dz * dz
+        if (d2 > 16) continue
+        const dot = dx * b.n[t] + dy * b.n[t + 1] + dz * b.n[t + 2]
+        energy += (a[3] * pow(1 - d2 / 16, 2) * (0.14 + 0.86 * clamp(dot / sqrt(d2 + 0.001)))) / (0.26 + d2)
+      }
+      l[j] = dungeon ? -energy * 6.3 - 0.36 : energy * (1 + 0.83 * recess)
+    }
+    geo.setAttribute('color', new T.Float32BufferAttribute(b.color, 3))
+    geo.setAttribute('lamp', new T.BufferAttribute(l, 1))
+    geo.setIndex(b.i)
+    const mesh = new T.Mesh(geo, mats[name])
+    const lite = new T.BufferGeometry()
+    for (const [att, data] of Object.entries(geo.attributes)) lite.setAttribute(att, data)
+    lite.setIndex(b.light)
+    lods.push([mesh, geo, lite])
+    mesh.name = name
+    mesh.castShadow = !['glass', 'lit', 'shade', 'grass', 'tile', 'flag', 'pave'].includes(name)
+    mesh.receiveShadow = true
+    scene.add(mesh)
+    batches.delete(name)
+  }
+}

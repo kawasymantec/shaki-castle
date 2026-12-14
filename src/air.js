@@ -1,0 +1,41 @@
+import * as T from 'three'
+import { scene, rand, time } from './build.js'
+import { daylight } from './garden.js'
+
+export function pollen() {
+  const p = []
+  for (let i = 0; i < 630; i++) p.push(rand(-13, 13), rand(0.25, 7.7), rand(-17, 17))
+  for (let i = 0; i < 175; i++) p.push(rand(-2.6, 2.6), rand(-3.64, -1.18), rand(-43, -31))
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  const particles = new T.Points(
+    geo,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      uniforms: { clock: time, daylight },
+      vertexShader: `
+      uniform float clock,daylight;
+      varying float lum;
+      void main(){
+        vec3 v=position;
+        v.x+=.23*sin(clock*.38+position.z);
+        v.y+=.16*cos(clock*.68+position.x)+.09*sin(clock*1.08+position.z);
+        v.z+=.082*sin(clock*.8+position.y);
+        vec4 eye=modelViewMatrix*vec4(v,1.);
+        gl_Position=projectionMatrix*eye;
+        gl_PointSize=clamp(-10./eye.z,1.,4.);
+        lum=.47*pow(.5+.5*sin(dot(v,vec3(1.3,1.5,5.))+clock*1.3),3.)*
+          smoothstep(0.,1.,-eye.z)*(1.-smoothstep(12.,21.,-eye.z));
+        if(v.y<0.)lum*=.43;
+      }`,
+      fragmentShader: `
+      varying float lum;
+      void main(){
+        gl_FragColor=vec4(1.,.71,.32,lum*(1.-smoothstep(.05,.5,length(gl_PointCoord-.5))));
+      }`,
+    }),
+  )
+  scene.add(particles)
+}

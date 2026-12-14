@@ -1,0 +1,135 @@
+import { mountains } from './mountains.js'
+import * as T from 'three'
+import { scene, PI, TAU, clamp, sin, cos, pow, max, abs, glow, mats, time, texture, lamps } from './build.js'
+import { daylight, solarHour } from './garden.js'
+
+export const direction = { value: new T.Vector3() }
+export const sunset = { value: 0 }
+const hemi = new T.HemisphereLight(),
+  sun = new T.DirectionalLight()
+let spriteMat
+const smooth = (a, b, x) => T.MathUtils.smoothstep(x, a, b)
+export function light(hour, renderer) {
+  const h = hour - 12,
+    a = (h * PI) / 13
+  const elevation = cos(a) * 1.08
+  const az = a * 0.49
+  const day = smooth(-0.21, 0.19, elevation)
+  const warm = (1 - smooth(0.16, 0.83, elevation)) * smooth(-0.23, 0.04, elevation)
+  solarHour.value = hour
+  daylight.value = day
+  sunset.value = warm
+  direction.value.set(sin(az) * cos(elevation), sin(elevation), -cos(az) * cos(elevation))
+  sun.position.copy(direction.value).multiplyScalar(64)
+  if (elevation < 0) sun.position.set(29, 34, -25)
+  sun.color
+    .set(0xfff5e5)
+    .lerp(new T.Color(0xff8724), warm)
+    .lerp(new T.Color(0x829cff), 1 - day)
+  sun.intensity = 7.9 * smooth(0, 0.41, elevation) + 0.31 * (1 - day)
+  hemi.color
+    .set(0xd6e7ff)
+    .lerp(new T.Color(0xffdac6), warm * 0.41)
+    .lerp(new T.Color(0x6c90ef), 1 - day)
+  hemi.groundColor.set(0xe6bb9a).lerp(new T.Color(0x495677), 1 - day)
+  hemi.intensity = 0.35 + day * 1.55 - warm * 0.15
+  scene.fog.color
+    .set(0xffbd89)
+    .lerp(new T.Color(0xd1e7ff), 1 - warm)
+    .lerp(new T.Color(0x172447), 1 - day)
+  scene.fog.density = 0.00465 + warm * 0.0035
+  glow.value = 0.035 + (1 - day) * 1.9 + warm * 0.65
+  mats.lit.emissiveIntensity = 1.66 * glow.value + 0.18
+  mats.glass.emissiveIntensity = glow.value * 0.335
+  spriteMat.opacity = 0.12 + glow.value * 0.17
+  renderer.shadowMap.needsUpdate = true
+}
+
+export async function sky(renderer, slow) {
+  const [photo, blue] = await Promise.all(
+    ['kloppenheim_06', 'evening_road_01'].map((s) => texture(s + '.webp')),
+  )
+  const skyMat = new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    uniforms: { direction, daylight, sunset, photo: { value: photo }, blue: { value: blue } },
+    vertexShader: `
+      varying vec3 dir;
+      void main(){
+        dir=position;
+        gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
+      }`,
+    fragmentShader: `
+      varying vec3 dir;
+      uniform vec3 direction;
+      uniform float daylight,sunset;
+      uniform sampler2D photo,blue;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
+      void main(){
+        vec3 d=normalize(dir);
+        vec2 uv=vec2(atan(d.x,-d.z)*.15915+.685,clamp(asin(d.y)*.61733+.03,.03,.998));
+        vec3 sky=texture2D(photo,uv).rgb;
+        sky=mix(texture2D(blue,uv).rgb,sky,smoothstep(.0,.51,sunset));
+        float f=clamp(1.-d.y*1.64,0.,1.);
+        float sunD=length(direction-d);
+        vec3 gold=vec3(1.,.355,.062);
+        sky*=mix(vec3(.39,.73,1.19),vec3(1.6,.74,.34),sunset*f);
+        sky+=gold*sunset*(.45*f+.042/(.064+sunD*sunD*3.));
+        sky+=mix(vec3(1.,.66,.35),gold,sunset)*(.012/(.00012+sunD*sunD));
+        sky+=vec3(5.,3.,1.)*(1.-smoothstep(.013,.021,sunD));
+        vec3 night=vec3(.003,.01,.034)+vec3(.022,.038,.08)*f+sky*.017;
+        float md=length(d-normalize(vec3(.99,.74,-.62)));
+        night+=vec3(.67,.81,1.)*(.0011/(.0022+md*md)+3.9*(1.-smoothstep(.022,.023,md)));
+        vec2 cell=uv*vec2(1600.,540.);
+        night+=step(.991,hash(floor(cell)))*(1.-smoothstep(.05,.39,length(fract(cell)-.5)))*.86;
+        gl_FragColor=vec4(mix(night,sky,daylight),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  })
+  const dome = new T.Mesh(new T.SphereGeometry(250, 42, 30), skyMat)
+  dome.frustumCulled = false
+  dome.renderOrder = -5
+  scene.add(dome, sun, hemi)
+  mountains(sunset)
+  scene.fog = new T.FogExp2(0xffffff, 0.005)
+  sun.castShadow = true
+  sun.shadow.mapSize.setScalar(slow ? 1536 : 3072)
+  Object.assign(sun.shadow.camera, { left: -29, right: 29, top: 29, bottom: -29, near: 10, far: 120 })
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.bias = -0.0002
+  sun.shadow.normalBias = 0.031
+  sun.shadow.radius = 2
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+  renderer.shadowMap.autoUpdate = false
+}
+export function halos() {
+  const dot = document.createElement('canvas')
+  dot.width = dot.height = 128
+  const c = dot.getContext('2d'),
+    g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
+  for (let [x, a] of [
+    [0, 1],
+    [0.125, 0.68],
+    [0.25, 0.34],
+    [0.52, 0.102],
+    [1, 0],
+  ]) {
+    g.addColorStop(x, 'rgba(255,145,43,' + a + ')')
+  }
+  c.fillStyle = g
+  c.fillRect(0, 0, 128, 128)
+  spriteMat = new T.SpriteMaterial({
+    map: new T.CanvasTexture(dot),
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  })
+  for (let [x, y, z, intensity] of lamps) {
+    const obj = new T.Sprite(spriteMat)
+    obj.position.set(x, y, z)
+    obj.scale.setScalar(1.37 + intensity * 0.4)
+    scene.add(obj)
+  }
+}

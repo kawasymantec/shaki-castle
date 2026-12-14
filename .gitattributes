@@ -1,0 +1,3 @@
+**/art/*.h binary
+docs/** linguist-generated=true
+docs/assets/* -diff
