@@ -17,6 +17,7 @@ import {
   depthBelow,
   joinNorth,
   landing,
+  landingStart,
   landingEnd,
   westTop,
   sideRoom,
@@ -68,7 +69,26 @@ for (const level of [0, 1, 2]) {
     ray.far = a.distanceTo(b)
     return ray.intersectObjects(scene.children, true)[0]
   }
+  // Off-centre rays through former coplanar joints. The second surface
+  // must stay behind the first, even if both are in the same mesh.
+  function singleFace(from, to) {
+    ray.set(from, to.clone().sub(from).normalize())
+    ray.far = from.distanceTo(to)
+    const [a, b] = ray.intersectObjects(scene.children, true)
+    assert.ok(
+      a && (!b || b.distance - a.distance > 0.001),
+      'Overlapping wall faces at ' + from.toArray(),
+    )
+  }
+  for (const dx of [0.173, 0.427]) {
+    const a = eye([landingStart + dx, junction], low - levels[1])
+    singleFace(a, a.clone().add(new Vector3(0, 0, 1.2)))
+  }
   for (const s of [-1, 1]) {
+    const pier = axis + s * (galleryBay.pier + 0.108)
+    singleFace(eye([pier, columns[0] + 0.86]), eye([pier, columns[0]]))
+    const reveal = (dz) => eye(jailPoint(door.x - 0.126, door.z + s * dz), jailY - 0.51)
+    singleFace(reveal(0.45), reveal(1.2))
     const x = axis + s * gate.half * 0.28
     assert.equal(first(eye([x, gate.z + 0.7]), eye([x, gate.z - 0.7]))?.object.name, 'door')
     const highEye = (z) => eye([x, z], low + 0.817)

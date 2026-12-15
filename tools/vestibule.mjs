@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { FogExp2, Raycaster, Vector3 } from 'three'
 import { at, scene, surface, finish, setDetail } from '../src/build.js'
 import { hall, hallExit, passage, inGateFrame, worldPoint } from '../src/approach-plan.js'
-import { architecture, low } from '../src/court.js'
+import { architecture, high, low } from '../src/court.js'
 import { buildPassage } from '../src/passage.js'
-import { halfWidth, mouth } from '../src/court-plan.js'
+import { halfLength, halfWidth, mouth } from '../src/court-plan.js'
 import { passageView } from '../src/navigation.js'
 import { gatehouse } from '../src/vestibule.js'
 
@@ -62,6 +62,18 @@ console.log('512 upward rays reached the brick vault at each of three detail lev
 // these rays even if the navigation mesh allowed walking through it.
 for (const level of [0, 1, 2]) {
   setDetail(level)
+  // A corner pier is shared by two wings. Check the exposed upper
+  // brickwork away from the joins between adjacent triangles.
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const start = new Vector3(sx * (halfWidth + 0.123), high + 0.81, sz * (halfLength - 1.2))
+      const probe = new Raycaster(start, new Vector3(0, 0, sz), 0, 1.3)
+      const [front, behind] = probe.intersectObjects(masonry)
+      assert.ok(
+        front && (!behind || behind.distance - front.distance > 0.001),
+        'Doubled corner pier',
+      )
+    }
   // Trace the change from flat timber to curved masonry, including the
   // bend. A ray that escapes to an upper storey indicates a missing face.
   const wood = worldPoint(0.1, (hallExit + passage.archDepth) / 2)

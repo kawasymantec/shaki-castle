@@ -86,9 +86,9 @@ export function passageDetails() {
     run = foot - x
   at(x, 0, z, 0, () => {
     floor('flag', 0, 0.002, 0, 2 * h, 2 * h, 0.39, 0.227)
-    box('rubble', -h - 0.12, 1.26, 0, 0.24, 2.58, 2 * h + 0.02, 1.81, 0.25)
-    box('rubble', 0, 1.26, -h - 0.12, 2 * h + 0.02, 2.58, 0.24, 0.87, 0.22)
-    box('brick', 0, 2.537, 0, 2 * h + 0.02, 0.153, 2 * h + 0.02, 0.29, 0.27)
+    box('rubble', -h - 0.12, 1.26, 0, 0.24, 2.58, 2 * h, 1.81, 0.25)
+    box('rubble', 0, 1.26, -h - 0.12, 2 * h, 2.58, 0.24, 0.87, 0.22)
+    box('brick', 0, 2.537, 0, 2 * h, 0.153, 2 * h, 0.29, 0.27)
     at(-h, 0, 0, PI / 2, sash)
     at(-h, 0, 1.384, PI / 2, studdedDoor)
     for (const d of [run - 1.19, run - 3.252]) at(d, 0, h, PI, recess)

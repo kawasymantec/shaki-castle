@@ -63,7 +63,7 @@ function recess(a, b, width, center, feature) {
     for (const side of [-1, 1]) {
       const w = length / 2 - r - side * x
       const cx = (side * (length - w)) / 2
-      box('rubble', cx, 1.635, -0.117, w + 0.006, 3.33, 0.234, stone, 0.31)
+      box('rubble', cx, 1.635, -0.117, w, 3.33, 0.234, stone, 0.31)
       box('rock', cx, 0.862, -0.025, w, 0.034, 0.087, 1.98)
     }
     at(x, 0, -0.115, 0, () =>
@@ -182,8 +182,20 @@ export function buildPassage() {
     const back = s === 1 ? mouth.returnX : mouth.back
     const x = (mouth.front + back) / 2
     const w = mouth.front - back
-    box('rubble', -halfWidth, low / 2, z + (s * gallery.pier) / 2, gallery.depth, low, gallery.pier, 1.88)
-    box('blocks', x, low / 2, z + s * 0.18, w, low, 0.36, 1.69, 0.45)
+    // Project the riser past the gallery base, just below the tile.
+    const front = z - s * 0.014
+    const height = low - 0.008
+    box(
+      'rubble',
+      -halfWidth,
+      height / 2,
+      front + (s * gallery.pier) / 2,
+      gallery.depth,
+      height,
+      gallery.pier,
+      1.88,
+    )
+    box('blocks', x, height / 2, front + s * 0.18, w, height, 0.36, 1.69, 0.45)
     box('rock', -galleryX, 0.104, z - s * 0.126, passages[0].width - 0.09, 0.18, 0.271, 2.54)
   }
   post('iron', -13.19, 2.567, mouth.center, 0.014, 0.84, 0.014, 6)

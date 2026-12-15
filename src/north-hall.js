@@ -119,7 +119,7 @@ export function sconce(strength) {
         ]
       })
       post('iron', 0, 0, 0.2, 0.036, 0.069, 0.08, 10, 1.21)
-      post('gold', 0, 0.058, 0.2, 0.073, 0.011, 0.073, 12, 0.76)
+      post('gold', 0, 0.061, 0.2, 0.073, 0.011, 0.073, 12, 0.76)
       globe(0, 0.14, 0.2, 0.098, strength > 0)
     })
   }
@@ -221,6 +221,9 @@ export function colonnade() {
     last = columns.at(-1),
     span = first - last,
     mid = (first + last) / 2
+  // Each end pier owns its full footprint. End walls and platform
+  // panels stop at its edges instead of covering the same faces.
+  const back = pier + t / 2
   const length = gate.z - joinSouth
   floor('flag', axis, 0.002, (gate.z + joinSouth) / 2, aisle * 2, length, 2.41, 0.17)
   box(
@@ -230,7 +233,7 @@ export function colonnade() {
     (gate.z + joinSouth) / 2,
     2 * wall + 0.24,
     0.18,
-    length + 0.08,
+    length,
     0.92,
     0.44,
   )
@@ -238,7 +241,18 @@ export function colonnade() {
     at(axis, 0, mid, 0, () => {
       const width = wall - platformEdge
       box('rubble', s * (wall + 0.134), height / 2, 0, 0.268, height, span + t, 1.52, 0.24, 1.48)
-      box('rubble', s * (wall - width / 2), rise / 2, 0, width, rise, span + t, 1.3, 0.32, 1.42)
+      box(
+        'rubble',
+        s * (wall - width / 2 + 0.008),
+        (rise - 0.085) / 2,
+        0,
+        width - 0.016,
+        rise - 0.085,
+        span - t,
+        1.3,
+        0.32,
+        1.42,
+      )
       box(
         'blocks',
         s * (wall - width / 2),
@@ -246,22 +260,22 @@ export function colonnade() {
         0,
         width + 0.041,
         0.086,
-        span + t + 0.014,
+        span - t,
         1.67,
         0.32,
       )
-      floor('sandstone', s * (wall - width / 2), rise + 0.004, 0, width, span + t, 1.09, 0.18)
+      floor('sandstone', s * (wall - width / 2), rise + 0.004, 0, width, span - t, 1.09, 0.18)
     })
     for (const [z, edge] of [
       [first, gate.z],
-      [last, joinSouth],
+      [last, joinSouth + (s > 0 ? 0.28 : 0)],
     ]) {
       box(
         'rubble',
-        axis + (s * (wall + pier)) / 2,
+        axis + (s * (wall + back)) / 2,
         height / 2,
         z,
-        wall - pier + 0.09,
+        wall - back,
         height,
         t,
         1.2,
@@ -275,7 +289,7 @@ export function colonnade() {
         (z + edge) / 2,
         0.246,
         height,
-        Math.abs(edge - z) + 0.06,
+        Math.abs(edge - z),
         1.16,
         0.29,
         1.38,

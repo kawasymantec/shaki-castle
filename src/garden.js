@@ -171,13 +171,15 @@ function terrace() {
       for (let j = 0; j < 4; j++) {
         const inset = j * 0.31,
           top = 0.145 - j * 0.235
+        // Carry the backing only up to the underside of the stone cap.
+        const bodyTop = top - 0.044
         box(
           'blocks',
           0.155,
-          (top - 0.8) / 2,
+          (bodyTop - 0.8) / 2,
           edge - inset - 0.155,
           2 * (side - inset) - 0.31,
-          top + 0.8,
+          bodyTop + 0.8,
           0.31,
           1.01 - j * 0.091,
         )

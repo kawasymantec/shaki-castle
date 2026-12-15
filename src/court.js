@@ -273,8 +273,12 @@ function piers(wing, level) {
   const { pier, depth, axis } = gallery
   const { width, spring, rise } = passages[level]
   for (const { x, width: w, near, far, kind } of supports(wing, level)) {
-    const d = far - near,
-      z = -(near + far) / 2
+    // At each corner the short wing already fills the shared square.
+    // Only build the return beyond it on the east and west sides.
+    const corner = kind === 'front' && wing.x !== 0 && abs(x) > (wing.length - pier) / 2
+    const start = corner ? pier / 2 : near
+    const d = far - start,
+      z = -(start + far) / 2
     if (kind === 'wall') {
       box('rubble', x, step / 2, z, w, step, d, 1.61, 0.4)
       continue
@@ -350,7 +354,7 @@ function makeGallery(wing) {
       }
     }
   }
-  box('wood', 0, top + 0.21, 0, w, 0.29, 0.75, 0.66)
+  box('wood', 0, top + 0.21, 0, w, 0.29, 0.78, 0.66)
   box('wood', 0, top + 0.351, 0.59, w + 1.5, 0.07, 0.77, 0.82)
   box('wood', 0, top + 0.285, 0.873, w + 1.62, 0.24, 0.14)
   box('wood', 0, top + 0.401, 0.928, w + 1.78, 0.054, 0.115, 0.62)
@@ -376,11 +380,11 @@ function stair() {
   for (let i = 0; i < steps; i++) {
     const h = (high * (i + 1)) / steps,
       z = run - (i + 0.5) * tread
-    box('blocks', 0, h / 2, z, half * 2, h, tread + 0.002, 0.96)
-    box('stone', 0, h - 0.04, z + tread / 2, half * 2 + 0.02, 0.08, 0.088)
+    box('blocks', 0, h / 2, z, half * 2 - 0.355, h, tread, 0.96)
+    box('stone', 0, h - 0.034, z + tread / 2, half * 2 + 0.02, 0.08, 0.088)
     for (const side of [-1, 1]) {
       const x = side * (half - 0.06)
-      box('rubble', x, h / 2 + 0.105, z, 0.235, h + 0.21, tread + 0.003, 1.12)
+      box('rubble', x, h / 2 + 0.105, z, 0.235, h + 0.21, tread, 1.12)
       box('rock', x, h + 0.21, z, 0.248, 0.058, tread + 0.012, 1.12)
     }
   }

@@ -61,14 +61,26 @@ function crossAisle() {
     right = front.x + front.half
   const edge = farWalk.x - farWalk.half,
     divider = (right + edge) / 2
-  masonry((westTop + left) / 2, joinNorth - 0.16, left - westTop, 0.32)
+  // Seat the jambs 10 mm proud of the sloping wall liners. The stair
+  // walls keep their full clear width and still meet the landing.
+  masonry((westTop + left) / 2, joinNorth - 0.16, left - westTop + 0.02, 0.32)
   masonry(
     (axis + aisle + farWalk.x + farWalk.half) / 2,
     joinNorth - 0.16,
     axis + aisle - farWalk.x - farWalk.half,
     0.32,
   )
-  box('door', divider, height / 2, joinNorth - 0.033, edge - right, height, 0.291, 1.39, 0.25)
+  box(
+    'door',
+    divider,
+    height / 2,
+    joinNorth - 0.033,
+    edge - right + 0.02,
+    height,
+    0.291,
+    1.39,
+    0.25,
+  )
   for (const y of [0.185, 2.97]) box('wood', divider, y, joinNorth - 0.033, 0.35, 0.157, 0.354, 1.42)
   for (const x of [left + 0.06, right - 0.03]) {
     for (const dz of [0.08, 1.46])
@@ -112,7 +124,7 @@ function flight(half, count, dark = false) {
   const length = count * 0.31,
     drop = count * stairRise
   // The level paving is a plane. Close the riser under its leading edge.
-  box('blocks', 0, -0.101, 0.055, 2 * half + 0.012, 0.206, 0.11, 0.89, 0.26)
+  box('blocks', 0, -0.097, 0.055, 2 * half + 0.012, 0.206, 0.11, 0.89, 0.26)
   for (let i = 0; i < count; i++) {
     const y = -(i + 1) * stairRise,
       z = -(i + 0.5) * 0.31
@@ -211,7 +223,20 @@ function frontWays() {
     const bay = 5.04
     floor('flag', 0, podium, -(len + run) / 2, 2 * half, len - run, 1.14, 0.25)
     for (const s of sides) {
-      box('rubble', s * (half + 0.07), height / 2, -bay / 2, 0.144, height, bay, 1.63, 0.223, 1.46)
+      // The right return is already closed by the cross-aisle wall.
+      const start = s > 0 ? 0.32 : 0
+      box(
+        'rubble',
+        s * (half + 0.07),
+        height / 2,
+        -(bay + start) / 2,
+        0.144,
+        height,
+        bay - start,
+        1.63,
+        0.223,
+        1.46,
+      )
       box('wall', s * (half + 0.07), height / 2, -(len + bay) / 2, 0.144, height, len - bay, 0.12, 0.38)
     }
     boards(half, len, 0, height - 0.07)
@@ -246,12 +271,14 @@ function halfway() {
     const { half, depth } = sideRoom
     at(0, 0, westHalf + depth / 2, 0, () => {
       paving(0, 0, half * 2, depth)
+      // Behind the stair lining, set the outside of this room back
+      // by 12 mm, including the edge of its ceiling.
       for (const s of sides) {
         masonry(s * (half + 0.12), 0, 0.24, depth + 0.23, 2.92)
-        masonry((s * (half + w / 2)) / 2, -depth / 2 + 0.12, half - w / 2, 0.24, 2.92)
+        masonry((s * (half + w / 2)) / 2, -depth / 2 + 0.126, half - w / 2, 0.228, 2.92)
       }
       masonry(0, depth / 2 + 0.113, 2 * half, 0.23, 2.92)
-      box('brick', 0, 2.982, 0, 2 * half, 0.15, depth, 0.78, 0.442)
+      box('brick', 0, 2.982, 0.006, 2 * half, 0.15, depth - 0.012, 0.78, 0.442)
       for (const z of [-0.946, 0, 0.946]) box('door', 0, 2.797, z, half * 2, 0.18, 0.19, 0.69, 0.4)
       at(0.823, 1.87, depth / 2 - 0.325, PI, () => lamp(0, 0, 0, 0.83, 2.35, true))
     })
@@ -261,7 +288,8 @@ function halfway() {
 function westWays() {
   at(westTop, 0, junction, PI / 2, () => {
     // Shoulder the narrower stair opening into the full-width cross aisle.
-    for (const s of sides) masonry((s * (reach + westHalf)) / 2, 0, reach - westHalf, 0.36, height)
+    for (const s of sides)
+      masonry((s * (reach + westHalf)) / 2, 0, reach - westHalf + 0.02, 0.36, height)
     arch(westHalf, 2.12, 0.94, height, 0.36, 'rubble', 1.63, 0.119, 'brick')
     flight(westHalf, 12)
   })
@@ -270,7 +298,17 @@ function westWays() {
   at(foot, -levels[2], junction, PI / 2, () => {
     arch(tunnelHalf, 1.73, 0.532, 3.26, 0.32, 'blocks', 0.6, 0.101, 'brick')
     for (const s of sides)
-      box('wall', (s * (westHalf + tunnelHalf)) / 2, 1.54, 0, westHalf - tunnelHalf, 3.2, 0.314, 0.65, 0.37)
+      box(
+        'wall',
+        (s * (westHalf + tunnelHalf)) / 2,
+        1.54,
+        0,
+        westHalf - tunnelHalf + 0.02,
+        3.2,
+        0.314,
+        0.65,
+        0.37,
+      )
   })
 }
 

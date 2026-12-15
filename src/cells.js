@@ -233,7 +233,7 @@ function hallInterior() {
 
 function rearRoom() {
   at(19.6, 0, hall.z, -PI / 2, () => arch(1.1, 1.97, 0.94, ceiling, 0.34, 'wall', 0.85, 0.17, 'blocks'))
-  for (const z of [-44.42, -41.98]) box('blocks', 19.6, 1, z, 0.49, 2, 0.24, 0.8, 0.34)
+  for (const z of [-44.42, -41.98]) box('blocks', 19.6, 1, z, 0.49, 2, 0.26, 0.8, 0.34)
   at(chamber.x, 0, chamber.z, -PI / 2, () => {
     for (const x of [-2.92, -1.14, 1.14, 2.92]) {
       box('door', x, 3.54, 0, 0.23, 0.42, chamber.w, 0.61, 0.6)
@@ -262,7 +262,7 @@ function windowWall() {
     box('rock', jamb + s * 0.049, mid, z + d / 2, 0.098, top - sill, 0.09, 1.16)
   }
   box('rock', x, sill - 0.047, z + 0.077, w + 0.29, 0.094, 0.38, 1.34, 0.09)
-  box('rock', x, top + 0.047, z + 0.08, w + 0.22, 0.094, 0.27, 1.04, 0.09)
+  box('rock', x, top + 0.047, z + 0.08, w + 0.22, 0.106, 0.27, 1.04, 0.09)
   face('skylight', x, mid, z - 0.119, w, top - sill)
   for (const s of sides) {
     post('iron', x + (s * w) / 6, sill, z + 0.048, 0.02, top - sill, 0.02, 8, 0.42, false)
@@ -286,7 +286,8 @@ function corridor() {
   at(door.x, 0, door.z, -PI / 2, () => {
     box('wall', 0, 3.12, 0, door.d, 1.28, 0.32, 0.85, 0.45)
     box('blocks', 0, 2.59, 0, door.d + 0.5, 0.295, 0.5, 0.91, 0.35)
-    for (const s of sides) box('blocks', s * (door.d / 2 + 0.12), 1.23, 0, 0.24, 2.46, 0.48, 0.93, 0.39)
+    for (const s of sides)
+      box('blocks', s * (door.d / 2 + 0.12), 1.23, 0, 0.26, 2.46, 0.48, 0.93, 0.39)
     box('rock', 0, 0.017, 0, door.d, 0.034, 0.38, 0.93, 0.47)
   })
 }

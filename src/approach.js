@@ -230,7 +230,7 @@ function steps() {
   }
   for (const s of signs) {
     box('rubble', s * 6.53, -0.365, 32.22, 7.77, 1.63, 5.96, 1.31, 0.77)
-    box('blocks', s * 6.53, 0.46, 32.54, 7.77, 0.2, 5.43, 1.11, 0.6)
+    box('blocks', s * 6.53, 0.46, 32.54, 7.8, 0.2, 5.43, 1.11, 0.6)
     if (s < 0)
       for (let i = 0; i < 11; i++) {
         const x = s * rand(3.25, 8.85)
@@ -247,7 +247,7 @@ function wellMasonry() {
     const r = well.d / 2,
       half = well.w / 2
     for (const s of signs) {
-      box('rubble', s * (r - 0.106), 0.295, 0, 0.212, 0.59, half * 2, 1.28, 0.42)
+      box('rubble', s * (r - 0.106), 0.4, 0, 0.212, 0.38, half * 2, 1.28, 0.42)
       box('rock', s * (r - 0.11), 0.59, 0, 0.24, 0.105, half * 2 + 0.07, 1.3)
     }
     box('blocks', 0, 0.105, 0, 2 * r, 0.21, 2 * half, 1.19)
