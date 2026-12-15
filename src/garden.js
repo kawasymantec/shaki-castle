@@ -1,5 +1,6 @@
 import { halfWidth, halfLength, lawn, insetAt, pool, lights, trees, mouth } from './court-plan.js'
 import { localPoint } from './approach-plan.js'
+import { stoneStep } from './masonry.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import {
@@ -215,16 +216,7 @@ function terrace() {
       floor('flag', 0, rise, d + len * 0.5, 2 * bridge, len, 1.19, 0.37, 0.012)
       for (let j = 0; j < 2; j++) {
         const h = (rise * (2 - j)) / 3
-        box(
-          'stone',
-          0,
-          h / 2,
-          edge + 0.04 + ((j + 0.5) * run) / 3,
-          2 * bridge + 0.15,
-          h,
-          run / 3 + 0.004,
-          1.19,
-        )
+        stoneStep(0, h, edge + 0.04 + ((j + 0.5) * run) / 3, 2 * bridge + 0.15, run / 3, h, 1.19)
       }
     })
   }

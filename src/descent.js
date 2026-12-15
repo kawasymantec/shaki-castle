@@ -2,6 +2,7 @@ import { at, box, floor, grid, post, PI, sin, cos, lamps, world } from './build.
 import { arch, lamp, low } from './court.js'
 import { colonnade, sconce } from './north-hall.js'
 import { passageDetails } from './dark-passage.js'
+import { stoneStep } from './masonry.js'
 import {
   axis,
   aisle,
@@ -31,7 +32,7 @@ import {
 const sides = [-1, 1]
 const height = 3.36
 function paving(x, z, w, d, tint = 0.86) {
-  floor('flag', x, 0.002, z, w, d, tint, 0.24)
+  floor('flag', x, 0.002, z, w, d, tint, 0.21, 0.022)
 }
 function masonry(x, z, w, d, h = height, tint = 0.86) {
   box('rubble', x, h / 2, z, w, h, d, tint, 0.38)
@@ -70,17 +71,7 @@ function crossAisle() {
     axis + aisle - farWalk.x - farWalk.half,
     0.32,
   )
-  box(
-    'door',
-    divider,
-    height / 2,
-    joinNorth - 0.033,
-    edge - right + 0.02,
-    height,
-    0.291,
-    1.39,
-    0.25,
-  )
+  box('door', divider, height / 2, joinNorth - 0.033, edge - right + 0.02, height, 0.291, 1.39, 0.25)
   for (const y of [0.185, 2.97]) box('wood', divider, y, joinNorth - 0.033, 0.35, 0.157, 0.354, 1.42)
   for (const x of [left + 0.06, right - 0.03]) {
     for (const dz of [0.08, 1.46])
@@ -129,8 +120,7 @@ function flight(half, count, dark = false) {
     const y = -(i + 1) * stairRise,
       z = -(i + 0.5) * 0.31
     const value = dark ? Math.max(0.01, 1 - i / 21) : 1
-    box('blocks', 0, y - 0.114, z, 2 * half + 0.015, 0.222, 0.312, 1.54 * value, 0.261)
-    box('rock', 0, y - 0.034, z + 0.133, 2 * half, 0.065, 0.055, 1.22 * value, 0.284)
+    stoneStep(0, y, z, 2 * half + 0.015, 0.31, 0.222, 1.48 * value, true)
   }
   for (const s of sides) {
     for (let j = 0; j < 2; j++) {
@@ -217,11 +207,10 @@ function frontWays() {
     for (let i = 0; i < steps; i++) {
       const y = (i + 1) * rise,
         z = -(i + 0.5) * tread
-      box('blocks', 0, y / 2, z, half * 2, y, tread, 1.86, 0.16)
-      box('rock', 0, y - 0.028, z + tread / 2 - 0.026, half * 2, 0.059, 0.091, 1.96, 0.14)
+      stoneStep(0, y, z, half * 2, tread, y, 1.9)
     }
     const bay = 5.04
-    floor('flag', 0, podium, -(len + run) / 2, 2 * half, len - run, 1.14, 0.25)
+    floor('flag', 0, podium, -(len + run) / 2, 2 * half, len - run, 1.14, 0.22, 0.022)
     for (const s of sides) {
       // The right return is already closed by the cross-aisle wall.
       const start = s > 0 ? 0.32 : 0
@@ -288,8 +277,7 @@ function halfway() {
 function westWays() {
   at(westTop, 0, junction, PI / 2, () => {
     // Shoulder the narrower stair opening into the full-width cross aisle.
-    for (const s of sides)
-      masonry((s * (reach + westHalf)) / 2, 0, reach - westHalf + 0.02, 0.36, height)
+    for (const s of sides) masonry((s * (reach + westHalf)) / 2, 0, reach - westHalf + 0.02, 0.36, height)
     arch(westHalf, 2.12, 0.94, height, 0.36, 'rubble', 1.63, 0.119, 'brick')
     flight(westHalf, 12)
   })

@@ -7,7 +7,7 @@ pack() {
  local prefix="$src/$1" s="$3"
  convert "${prefix}_diff_${4:-2}k.jpg" "(" "${prefix}_ao_${4:-2}k.jpg" -level 0,92% ")" -compose multiply -composite -resize "$s" -quality 88 "$out/$2.webp"
  convert "(" "${prefix}_nor_gl_${4:-2}k.jpg" -channel RG -separate +channel ")" "${prefix}_rough_${4:-2}k.jpg" -set colorspace sRGB -combine -resize "$s" -sampling-factor 4:4:4 -quality 84 "$out/$2-n.jpg"
- if [[ "$2" = "pave" || "$2" = "flag" ]]; then convert "${prefix}_disp_${4:-2}k.jpg" -resize 256 -depth 8 gray:"$out/$2.h"; fi
+ if [[ "$2" = "pave" || "$2" = "flag" || "$2" = "tile" ]]; then convert "${prefix}_disp_${4:-2}k.jpg" -resize 256 -depth 8 gray:"$out/$2.h"; fi
 }
 pack castle_wall_slates wall 1024
 pack rustic_stone_wall blocks 768

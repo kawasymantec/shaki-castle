@@ -66,6 +66,14 @@ WebGL 2 対応のブラウザーで開いてください。スマートフォン
 - [TBSの撮影現場の写真](https://www.tbs.co.jp/VIVANT_tbs/azerbaijan/#location2)と[第20話の場面写真](https://www.tbs.co.jp/VIVANT_tbs/story/img/ep20/ep20_27.jpg)を参考に、四方から渡れる石のテラスと透かし欄干を配置しました。水位は場面によって異なる可能性があり、満水時の反射は散策用の演出です。
 - [現地の石階段の写真](https://tabilapin.com/azerbaijan-sheki-travel/)から二階に上がる外階段を北側の大木の間に一か所設けました。実際の階段の総数や、地下への接続は未確認です。
 
+### 柱、敷石と石階段
+
+[西回廊の足元を見る](https://kawasymantec.github.io/shaki-castle/?hour=10.3#paving)　·　[中庭の石階段を上る](https://kawasymantec.github.io/shaki-castle/?hour=15.3#stone-stairs)
+
+[一階の回廊の写真](https://www.seigaku.ac.jp/news/ken/12101/)と[TBSの回廊写真](https://www.tbs.co.jp/VIVANT_tbs/azerbaijan/img/location2_ph6.webp)を見比べ、石積みの柱と煉瓦の柱で角の丸みを変えました。赤茶や砂色の敷き材には目地の陰と小さな傾きを付けています。[外階段の写真](https://tabilapin.com/azerbaijan-sheki-travel/)に合わせ、手すりの下は勾配に沿って続く石壁にしました。
+
+石の割り付け、角の欠け方、踏み面の中央の摩耗量は写真から推定した表現です。床の起伏は見た目にだけ反映し、歩行時の視点には従来の滑らかな床の高さと歩幅に応じた上下動を使います。
+
 ### 回廊の柱間とアーチ
 
 [一階の西回廊](https://kawasymantec.github.io/shaki-castle/#west)、[一階の東回廊](https://kawasymantec.github.io/shaki-castle/#arch)、[二階の西回廊](https://kawasymantec.github.io/shaki-castle/#view)では、正面へ歩くと次の角まで進めます。

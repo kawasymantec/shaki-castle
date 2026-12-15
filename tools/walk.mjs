@@ -13,6 +13,7 @@ import {
   passageView,
   watchEntrance,
   watchViews,
+  courtDetails,
   descentDetails,
   places,
   currentLevel,
@@ -116,7 +117,7 @@ assert.equal(bob(0, 1), 0)
 equal(bob(quarter, 0.05), 0.011)
 assert.equal(bob(0, 0.01, true), 0)
 const vision = createNightVision()
-for (const x of [...places, ...watchViews, ...descentDetails, watchEntrance]) {
+for (const x of [...places, ...watchViews, ...courtDetails, ...descentDetails, watchEntrance]) {
   teleport(x)
   vision.update(p, 0, true)
   assert.equal(

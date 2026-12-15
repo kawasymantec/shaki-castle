@@ -1,6 +1,7 @@
 import { wings, flight, gallery, supports, passages, entryBay, mouth, halfWidth, low } from './court-plan.js'
 import { entry as cellarEntry } from './descent-plan.js'
 import { corner } from './approach-plan.js'
+import { pierShaft, stoneStep } from './masonry.js'
 import { watchBay, room } from './watch-plan.js'
 import {
   PI,
@@ -20,6 +21,7 @@ import {
   face,
   post,
   floor,
+  pavingPoint,
 } from './build.js'
 export { low }
 export const step = 3.46,
@@ -286,7 +288,7 @@ function piers(wing, level) {
     // The upper piers are brick throughout. The stone piers below have a
     // brick springing course. Run the jamb all the way to the room wall.
     const joint = spring
-    box(level ? 'brick' : 'rubble', x, joint / 2, z, w, joint, d, level ? 1.48 : 1.42, 0.34, level ? 2.05 : 1)
+    pierShaft(level ? 'brick' : 'rubble', x, z, w, joint, d, level ? 1.48 : 1.56, level ? 2.05 : 0.89)
     box('brick', x, (step + joint) / 2, z, w, step - joint, d, 1.36, 0.36, 2.05)
   }
   wing.piers.forEach((x, i) => {
@@ -295,7 +297,7 @@ function piers(wing, level) {
     })
     // The pale rubble spandrel continues across the face of the pier.
     // Keep the finer courses on the inside of the covered walk.
-    const sill = level ? 1.575 : 0
+    const sill = level ? 1.575 : spring
     face('rubble', x, (step + sill) / 2, depth / 2 + 0.005, pier, step - sill, 1.66, 2, 6)
     // Only one wing trims the shared corner pier.
     const cornerPier = i === 0 || i === wing.piers.length - 1
@@ -325,13 +327,21 @@ function makeGallery(wing) {
     const run = w - gap
     box('blocks', gap / 2, f - 0.17, -1.7, run, 0.32, 4.18, 0.89, 0.98)
     // Soft shadows under the ribs are baked into the floor vertices once.
-    grid('tile', Math.ceil(run / 0.255), 14, (u, v) => {
+    grid('tile', Math.ceil(run / 0.217), 19, (u, v) => {
       const x = (u - 0.5) * run + gap / 2
       const z = 0.38 - 4.2 * v
       let dist = w
       for (const p of wing.piers) dist = Math.min(dist, abs(x - p))
       const light = clamp((dist - 0.22) / 1.05)
-      return [x, f, z, x, -z, 0, 1, 0, (0.58 + light * 1.04) * (1.18 - 0.4 * v)]
+      // Dust and contact shade gather beside the post, while the central
+      // walking line settles slightly between the two jambs.
+      const clear = passages[level].width / 2
+      const lateral = abs(z + gallery.axis)
+      const contact = clamp(Math.max(dist - gallery.pier / 2, clear - lateral) / 0.28)
+      const edge = clamp(Math.min(run * u, run * (1 - u), 4.2 * v, 4.2 * (1 - v)) / 0.25)
+      const track = clamp(1 - (lateral / clear) ** 2)
+      const shade = (0.78 + light * 0.86) * (1.28 - 0.39 * v) * (0.56 + 0.44 * contact)
+      return pavingPoint('tile', x, f - 0.002 * track * edge, z, 0.013 * edge, shade)
     })
     box('wood', gap / 2, f - 0.04, 0.421, run, 0.085, 0.09, 0.78)
     if (wing.x === 0) {
@@ -343,7 +353,7 @@ function makeGallery(wing) {
         const size = gate ? -mouth.returnX - halfWidth : 4
         const x = s * (w / 2 + size / 2)
         box('blocks', x, f - 0.18, -2.07, size, 0.34, 4.16)
-        floor('tile', x, f, -2.03, size, 4.08, 1.12, 0.49)
+        floor('tile', x, f, -2.03, size, 4.08, 1.12, 0.25, 0.013)
         box('rubble', x, f + step * 0.5, -3.96, size + 0.09, step, 0.392, 0.86)
         box('rubble', s * (w / 2 + size - 0.04), f + step * 0.5, -2, 0.4, step, 4, 0.86)
         box('brick', x, f + step - 0.32, -2, size, 0.6, 4, 0.45)
@@ -373,6 +383,65 @@ function makeGallery(wing) {
   box('blocks', 0, top + 3.54, -5.09, w + 10.16, 0.161, 0.24, 0.62)
 }
 
+// The parapet climbs in a continuous line beside the treads. The cap
+// returns down each side, with the two exposed edges softened by wear.
+function stairParapet(run, steps) {
+  const sideWidth = 0.1175
+  const rise = 0.387
+  const lip = [
+    [-0.13, -0.004, -1, 0],
+    [-0.13, 0.045, -0.98, 0.2],
+    [-0.109, 0.069, -0.15, 0.98],
+    [0.109, 0.069, 0.15, 0.98],
+    [0.13, 0.045, 0.98, 0.2],
+    [0.13, -0.004, 1, 0],
+  ]
+  for (const s of side) {
+    grid('rubble', steps, 6, (u, v) => {
+      const t = s > 0 ? u : 1 - u
+      const z = run * (1 - t)
+      const y = (high * t + rise + 0.03) * v - 0.03
+      return [s * sideWidth, y, z, -s * z, y, s, 0, 0, 0.91 + 0.33 * v]
+    })
+    const top = s > 0 ? rise : rise + high
+    at(0, 0, s > 0 ? run : 0, s > 0 ? 0 : PI, () => {
+      face('rubble', 0, (top - 0.03) / 2, 0, sideWidth * 2, top + 0.03, 1.14)
+      grid(
+        'rock',
+        3,
+        1,
+        (u, v) => {
+          const [x, h] = lip[1 + Math.round(3 * u)]
+          return [x, top + h * v, 0, x, h * v, 0, 0, 1]
+        },
+        '#c2c8a4',
+      )
+    })
+  }
+  grid(
+    'rock',
+    5,
+    steps,
+    (u, v) => {
+      const [x, h, nx, ny] = lip[Math.round(5 * u)]
+      const wear = sin(31 * v + 4 * u) * sin(PI * v)
+      const z = run * (1 - v)
+      return [
+        x,
+        rise + h + high * v + wear * 0.004,
+        z,
+        0.38 * u,
+        -z,
+        nx,
+        ny,
+        (ny * high) / run,
+        1 + wear * 0.18,
+      ]
+    },
+    '#c2c8a4',
+  )
+}
+
 function stair() {
   const { foot, top, half, steps } = flight
   const run = foot - top,
@@ -380,24 +449,20 @@ function stair() {
   for (let i = 0; i < steps; i++) {
     const h = (high * (i + 1)) / steps,
       z = run - (i + 0.5) * tread
-    box('blocks', 0, h / 2, z, half * 2 - 0.355, h, tread, 0.96)
-    box('stone', 0, h - 0.034, z + tread / 2, half * 2 + 0.02, 0.08, 0.088)
-    for (const side of [-1, 1]) {
-      const x = side * (half - 0.06)
-      box('rubble', x, h / 2 + 0.105, z, 0.235, h + 0.21, tread, 1.12)
-      box('rock', x, h + 0.21, z, 0.248, 0.058, tread + 0.012, 1.12)
-    }
+    stoneStep(0, h, z, half * 2 - 0.355, tread, h, 1.13)
   }
   for (const s of side) {
-    for (let j = 0; j <= 10; j++) {
-      const t = j / 10
-      post('wood', s * (half - 0.06), 0.205 + high * t, run * (1 - t), 0.069, 0.905, 0.063, 8)
+    const x = s * (half - 0.06)
+    at(x, 0, 0, 0, () => stairParapet(run, steps))
+    for (let j = 0; j <= 5; j++) {
+      const t = 0.02 + 0.96 * (j / 5)
+      box('wood', x, 0.706 + high * t, run * (1 - t), 0.086, 0.618, 0.093, 1.33)
     }
     grid('wood', 8, 1, (u, v) => {
       const a = TAU * u
       return [
-        s * (half - 0.06) + 0.083 * sin(a),
-        1.11 + v * high + 0.085 * cos(a),
+        x + 0.059 * sin(a),
+        1.04 + v * high + 0.066 * cos(a),
         run * (1 - v),
         u * 0.45,
         v * 7.5,
@@ -407,7 +472,9 @@ function stair() {
       ]
     })
   }
-  box('blocks', 0, high - 0.14, -0.32, half * 2, 0.28, 0.64)
+  // The timber sill and the gallery paving already cover this landing.
+  // Keep its support below the lowest points of the tile relief.
+  box('blocks', 0, high - 0.15, -0.32, half * 2, 0.26, 0.64)
 }
 
 export function architecture() {

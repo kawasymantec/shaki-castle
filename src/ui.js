@@ -27,6 +27,7 @@ import {
   passageView,
   watchEntrance,
   watchViews,
+  courtDetails,
   descentDetails,
   places,
   player,
@@ -129,7 +130,7 @@ export function updateHud() {
 }
 
 function destination(id) {
-  const view = [...watchViews, ...descentDetails].find((d) => d.id === id)
+  const view = [...watchViews, ...courtDetails, ...descentDetails].find((d) => d.id === id)
   if (view) return view
   if (id === 'watchdoor') return watchEntrance
   if (id === 'passage') return passageView

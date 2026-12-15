@@ -1,5 +1,6 @@
 import { at, box, grid, floor, post, PI, TAU, sin, cos, lamps, world } from './build.js'
 import { arch, low, step } from './court.js'
+import { pierShaft, stoneStep } from './masonry.js'
 import {
   gate,
   entry,
@@ -225,18 +226,8 @@ export function colonnade() {
   // panels stop at its edges instead of covering the same faces.
   const back = pier + t / 2
   const length = gate.z - joinSouth
-  floor('flag', axis, 0.002, (gate.z + joinSouth) / 2, aisle * 2, length, 2.41, 0.17)
-  box(
-    'brick',
-    axis,
-    height + 0.09,
-    (gate.z + joinSouth) / 2,
-    2 * wall + 0.24,
-    0.18,
-    length,
-    0.92,
-    0.44,
-  )
+  floor('flag', axis, 0.002, (gate.z + joinSouth) / 2, aisle * 2, length, 2.41, 0.17, 0.026)
+  box('brick', axis, height + 0.09, (gate.z + joinSouth) / 2, 2 * wall + 0.24, 0.18, length, 0.92, 0.44)
   for (const s of sides) {
     at(axis, 0, mid, 0, () => {
       const width = wall - platformEdge
@@ -253,35 +244,14 @@ export function colonnade() {
         0.32,
         1.42,
       )
-      box(
-        'blocks',
-        s * (wall - width / 2),
-        rise - 0.042,
-        0,
-        width + 0.041,
-        0.086,
-        span - t,
-        1.67,
-        0.32,
-      )
+      box('blocks', s * (wall - width / 2), rise - 0.042, 0, width + 0.041, 0.086, span - t, 1.67, 0.32)
       floor('sandstone', s * (wall - width / 2), rise + 0.004, 0, width, span - t, 1.09, 0.18)
     })
     for (const [z, edge] of [
       [first, gate.z],
       [last, joinSouth + (s > 0 ? 0.28 : 0)],
     ]) {
-      box(
-        'rubble',
-        axis + (s * (wall + back)) / 2,
-        height / 2,
-        z,
-        wall - back,
-        height,
-        t,
-        1.2,
-        0.32,
-        1.45,
-      )
+      box('rubble', axis + (s * (wall + back)) / 2, height / 2, z, wall - back, height, t, 1.2, 0.32, 1.45)
       box(
         'rubble',
         axis + s * (aisle + 0.123),
@@ -297,7 +267,7 @@ export function colonnade() {
     }
     for (const [i, z] of columns.entries()) {
       at(axis + s * pier, 0, z, (-s * PI) / 2, () => {
-        box('rubble', 0, height / 2, 0, t, height, t, 1.88, 0.192, 1.42)
+        pierShaft('rubble', 0, 0, t, height, t, 1.88, 1.42)
         box('rock', 0, 0.131, 0, t + 0.092, 0.262, t + 0.084, 1.2, 0.24)
         box('blocks', 0, 0.336, 0, t + 0.064, 0.145, t + 0.068, 1.3, 0.29)
         if (i === 1 || i === 2) at(0, 1.803, t / 2 + 0.015, 0, medallion)
@@ -308,17 +278,8 @@ export function colonnade() {
       at(axis + s * pier, 0, z, (-s * PI) / 2, () =>
         arch(half, 2.104, 1.02, height, t, 'rubble', 1.89, 0.136, 'brick', true, 1.71),
       )
-      box('blocks', axis + s * (platformEdge - tread / 2), rise * 0.25, z, tread, rise / 2, 1.1, 1.67, 0.17)
-      box(
-        'rock',
-        axis + s * (platformEdge - tread / 2),
-        rise * 0.5 - 0.016,
-        z,
-        tread + 0.026,
-        0.041,
-        1.142,
-        1.69,
-        0.2,
+      at(axis + s * (platformEdge - tread / 2), 0, z, (-s * PI) / 2, () =>
+        stoneStep(0, rise / 2, 0, 1.12, tread, rise / 2 + 0.02, 1.67),
       )
       if (i !== 1) at(axis + s * (wall - 0.006), 2.252, z, (-s * PI) / 2, () => sconce(2.86))
       else lamps.push([...world(axis + s * (wall - 0.69), 2.28, z), 1.13, false])

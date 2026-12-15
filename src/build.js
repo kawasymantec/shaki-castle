@@ -21,6 +21,14 @@ export const mats = {},
 export const glow = { value: 1 },
   time = { value: 0 }
 
+// Median, contrast, fine relief in metres, and joint shading for each scan.
+const stoneFloors = {
+  tile: [128 / 255, 17, 0.012, 0.66],
+  flag: [170 / 255, 3.4, 0.011, 0.36],
+  pave: [165 / 255, 2.4, 0.009, 0.22],
+}
+const reliefMaps = {}
+
 function asset(file) {
   return globalThis.shakiArt?.[file] ?? './art/' + file
 }
@@ -101,14 +109,30 @@ export function surface(name, size, params, packed = false, wet = false) {
       `,
         )
     }
-    if (name === 'tile') {
-      // Sand-coloured pavers with shallow, worn grout. Reuse the existing
-      // tile normal and roughness maps without another texture or light.
-      s.fragmentShader = s.fragmentShader.replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
-      diffuseColor.rgb=diffuseColor.rgb*1.10+vec3(0.215,0.177,0.149);`,
-      )
+    if (packed && stoneFloors[name]) {
+      // Reuse the material's tangent frame. One filtered height lookup offsets
+      // colour, normals and roughness together. Bound the offset near grazing
+      // angles so that the mortar cannot swim as the camera moves.
+      const [mid, contrast, depth, shade] = stoneFloors[name]
+      s.uniforms.stoneHeight = { value: reliefMaps[name] }
+      s.uniforms.stoneInfo = { value: new T.Vector4(mid, contrast, depth / size, shade) }
+      s.fragmentShader =
+        'uniform sampler2D stoneHeight; uniform vec4 stoneInfo;\n' +
+        s.fragmentShader
+          .replace('#include <normal_fragment_begin>', '')
+          .replace(
+            '#include <map_fragment>',
+            `
+            #include <normal_fragment_begin>
+            float relief = clamp((texture2D(stoneHeight,vMapUv).r-stoneInfo.x)*stoneInfo.y,-0.68,0.45);
+            vec3 eye = normalize(vViewPosition)*tbn;
+            vec2 stoneUv = vMapUv + eye.xy*relief*stoneInfo.z/max(0.48,eye.z);
+            vec3 worn = texture2D(map,stoneUv).rgb;
+            ${name === 'tile' ? 'worn = worn*1.64 + vec3(.173,.127,.089);' : ''}
+            diffuseColor.rgb *= worn*(1.0+stoneInfo.w*relief);
+          `,
+          )
+          .replace('texture2D(normalMap,vNormalMapUv)', 'texture2D(normalMap,stoneUv)')
     }
     if (wet) {
       s.fragmentShader = s.fragmentShader.replace(
@@ -148,7 +172,7 @@ export async function loadMaterials(compact) {
     door: [2.3, 0xc18a64, 0.66, 1],
     flag: [2.5, 0xfff6e5, 0.72, 0.78],
     pave: [2.15, 0xf6ead8, 0.83, 0.84],
-    tile: [4.68, 0xfff5e4, 0.79, 1],
+    tile: [4.68, 0xfff5e4, 1.21, 0.94],
     bark: [1.9, 0x9e805e, 0.96, 1],
     grass: [4.5, 0x8abc55, 0.7, 1],
   }
@@ -177,8 +201,17 @@ export async function loadMaterials(compact) {
   surface('skylight', 1, { color: 0x000000, emissive: 0xcceaff })
   surface('glass', 0.36, { side: T.DoubleSide, color: 0x43271d, emissive: 0xfe7623 })
   await Promise.all(
-    ['pave', 'flag'].map(async (name) => {
-      heights[name] = new Uint8Array(await (await fetch(asset(name + '.h'))).arrayBuffer())
+    Object.keys(stoneFloors).map(async (name) => {
+      const data = new Uint8Array(await (await fetch(asset(name + '.h'))).arrayBuffer())
+      heights[name] = data
+      const map = new T.DataTexture(data, 256, 256, T.RedFormat)
+      map.flipY = true
+      map.wrapS = map.wrapT = T.RepeatWrapping
+      map.generateMipmaps = true
+      map.minFilter = T.LinearMipmapLinearFilter
+      map.magFilter = T.LinearFilter
+      map.needsUpdate = true
+      reliefMaps[name] = map
     }),
   )
 }
@@ -284,7 +317,7 @@ function cell(name, x, z) {
   return 0
 }
 const baseColor = new T.Color()
-export function grid(name, nu, nv, point, tint = 1) {
+export function grid(name, nu, nv, point, tint = 1, preserveProfile = false) {
   const first = point(0, 0)
   const [px, , pz] = world(first[0], first[1], first[2])
   const key = zone + name + ':' + cell(name, px, pz)
@@ -328,7 +361,7 @@ export function grid(name, nu, nv, point, tint = 1) {
     return
   // Use matching subdivisions on both sides of the arched openings.
   const stride = name === 'pave' ? 6 : nu >= 6 ? (nu > 15 && nu % 3 === 0 ? 3 : 2) : 1
-  const sy = name === 'pave' ? 6 : nv >= 3 ? 2 : 1
+  const sy = preserveProfile ? 1 : name === 'pave' ? 6 : nv >= 3 ? 2 : 1
   for (let v = 0; v < nv; v += sy)
     for (let u = 0; u < nu; u += stride) {
       const k = start + v * (nu + 1) + u,
@@ -348,9 +381,31 @@ export function face(m, x, y, z, w, h, tint = 1, seg = 1, sy = 1) {
     tint,
   )
 }
+// The broad undulations and gradients belong to the geometry. Sample the
+// same scan as the material, with its top row at V = 1. The boundary stays
+// on the survey plane where it joins the next patch or meets a threshold.
+export function pavingPoint(m, x, y, z, amount, light = 1) {
+  const h = heights[m]
+  if (!amount || !h) return [x, y, z, x, -z, 0, 1, 0, light]
+  const scale = 256 / sizes[m]
+  const ix = Math.floor(x * scale),
+    iz = Math.floor(z * scale)
+  const span = Math.ceil(scale * 0.091)
+  const [mid, contrast] = stoneFloors[m]
+  const sample = (u, v) => clamp((h[(v & 255) * 256 + (u & 255)] / 255 - mid) * contrast, -0.48, 0.48)
+  const left = sample(ix - span, iz),
+    right = sample(ix + span, iz)
+  const back = sample(ix, iz - span),
+    front = sample(ix, iz + span)
+  const bed = 0.58 * sample(ix, iz) + 0.105 * (left + right + back + front)
+  const slope = (amount * scale) / (2 * span)
+  const nx = (left - right) * slope,
+    nz = (back - front) * slope
+  const inv = 1 / Math.sqrt(1 + nx * nx + nz * nz)
+  return [x, y + amount * bed, z, x, -z, nx * inv, inv, nz * inv, light * (1 + bed * 0.24)]
+}
+
 export function floor(m, x, y, z, w, d, tint = 1, res = 0, relief = 0) {
-  const h = heights[m],
-    s = sizes[m]
   grid(
     m,
     res ? Math.ceil(w / res) : 1,
@@ -358,11 +413,8 @@ export function floor(m, x, y, z, w, d, tint = 1, res = 0, relief = 0) {
     (u, v) => {
       const X = x + w * (u - 0.5),
         Z = z - d * (v - 0.5)
-      const bump = relief
-        ? ((h[(Math.floor((Z / s) * 256) & 255) * 256 + (Math.floor((X / s) * 256) & 255)] - 165) * relief) /
-          255
-        : 0
-      return [X, y + bump, Z, X, -Z, 0, 1, 0]
+      const edge = clamp(min(w * u, w * (1 - u), d * v, d * (1 - v)) / 0.21)
+      return pavingPoint(m, X, y, Z, relief * edge)
     },
     tint,
   )

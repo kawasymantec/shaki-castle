@@ -1,4 +1,5 @@
 import { Color } from 'three'
+import { stoneStep } from './masonry.js'
 import { PI, at, box, grid, face, post, sin, cos, max, clamp } from './build.js'
 import { arch, lamp, low, high } from './court.js'
 import { gallery, galleryX, halfWidth, mouth, passages } from './court-plan.js'
@@ -46,8 +47,7 @@ function steps(width, y) {
   for (let i = 0; i < count; i++) {
     const top = y + rise * (i + 1)
     const z = -(i + 0.5) * run
-    box('blocks', 0, top - 0.144, z, width + 0.035, 0.255, run, 1.05 - i * 0.086)
-    box('rock', 0, top - 0.03, z + 0.013, width + 0.035, 0.062, run + 0.04, 1.62 - i * 0.137)
+    stoneStep(0, top, z, width + 0.035, run, 0.26, 1.4 - i * 0.116)
   }
   for (const side of [-1, 1])
     box('rubble', side * (width / 2 + 0.104), 1.91, -1.52, 0.21, 3.94, 2.74, 0.88, 0.46)
@@ -196,7 +196,7 @@ export function buildPassage() {
       1.88,
     )
     box('blocks', x, height / 2, front + s * 0.18, w, height, 0.36, 1.69, 0.45)
-    box('rock', -galleryX, 0.104, z - s * 0.126, passages[0].width - 0.09, 0.18, 0.271, 2.54)
+    stoneStep(-galleryX, 0.194, z - s * 0.126, passages[0].width - 0.09, 0.271, 0.202, 2.43, s > 0)
   }
   post('iron', -13.19, 2.567, mouth.center, 0.014, 0.84, 0.014, 6)
   lamp(-13.19, 2.288, mouth.center, 0.84, 2.29)

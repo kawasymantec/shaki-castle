@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { FogExp2, Raycaster, Vector3 } from 'three'
-import { at, scene, surface, finish, setDetail } from '../src/build.js'
+import { at, scene, surface, finish, setDetail, heights } from '../src/build.js'
 import { hall, hallExit, passage, inGateFrame, worldPoint } from '../src/approach-plan.js'
 import { architecture, high, low } from '../src/court.js'
 import { buildPassage } from '../src/passage.js'
-import { halfLength, halfWidth, mouth } from '../src/court-plan.js'
+import { flight, galleryX, halfLength, halfWidth, mouth } from '../src/court-plan.js'
 import { passageView } from '../src/navigation.js'
 import { gatehouse } from '../src/vestibule.js'
 
@@ -26,7 +27,9 @@ for (const name of [
   'lit',
   'glass',
 ])
-  surface(name, 1, {})
+  surface(name, name === 'tile' ? 4.68 : 1, {})
+heights.tile = readFileSync(new URL('../public/art/tile.h', import.meta.url))
+assert.equal(heights.tile.length, 256 * 256)
 scene.fog = new FogExp2()
 architecture()
 inGateFrame(at, gatehouse)
@@ -69,10 +72,7 @@ for (const level of [0, 1, 2]) {
       const start = new Vector3(sx * (halfWidth + 0.123), high + 0.81, sz * (halfLength - 1.2))
       const probe = new Raycaster(start, new Vector3(0, 0, sz), 0, 1.3)
       const [front, behind] = probe.intersectObjects(masonry)
-      assert.ok(
-        front && (!behind || behind.distance - front.distance > 0.001),
-        'Doubled corner pier',
-      )
+      assert.ok(front && (!behind || behind.distance - front.distance > 0.001), 'Doubled corner pier')
     }
   // Trace the change from flat timber to curved masonry, including the
   // bend. A ray that escapes to an upper storey indicates a missing face.
@@ -105,3 +105,34 @@ for (const level of [0, 1, 2]) {
   }
 }
 console.log('Clear passage through the west arch at all three detail levels.')
+
+// Check the indexed surfaces actually seen in each preset. The walk still
+// follows its smooth reference plane, even across the joints in the tiles.
+const tiles = scene.children.filter((m) => m.name === 'tile')
+const stones = scene.children.filter((m) => m.name === 'rock' || m.name === 'blocks')
+const down = new Vector3(0, -1, 0)
+const tread = (flight.foot - flight.top) / flight.steps
+for (const level of [0, 1, 2]) {
+  setDetail(level)
+  const depths = []
+  for (let i = 0; i < 64; i++) {
+    const origin = new Vector3(-galleryX + 0.1, low + 0.1, 10.1 - i * 0.093)
+    const hit = new Raycaster(origin, down, 0, 0.11).intersectObjects(tiles)[0]
+    assert.ok(hit && hit.distance > 0.09, 'Broken or raised west paving')
+    depths.push(hit.distance)
+  }
+  assert.ok(Math.max(...depths) - Math.min(...depths) > 0.002, 'Flat gallery floor')
+  let wear = 0
+  for (let i = 0; i < flight.steps; i++) {
+    const y = (high * (i + 1)) / flight.steps
+    const probe = (dx) => {
+      const start = new Vector3(flight.x + dx, y + 0.09, flight.foot - (i + 0.46) * tread)
+      const hit = new Raycaster(start, down, 0, 0.112).intersectObjects(stones)[0]
+      assert.equal(hit?.object.name, 'rock', 'Missing tread ' + i)
+      return hit.point.y
+    }
+    wear += (probe(-0.71) + probe(0.71)) * 0.5 - probe(0)
+  }
+  assert.ok(wear / flight.steps > 0.003, 'The stair should wear most in the centre')
+}
+console.log('Gallery relief and all courtyard treads passed at all three detail levels.')
