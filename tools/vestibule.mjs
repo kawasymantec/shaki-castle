@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { FogExp2, Raycaster, Vector3 } from 'three'
-import { at, scene, surface, finish, setDetail, heights } from '../src/build.js'
-import { hall, hallExit, passage, inGateFrame, worldPoint } from '../src/approach-plan.js'
+import { at, scene, surface, finish, setDetail, heights, inApproach } from '../src/build.js'
+import { hall, hallExit, passage, inGateFrame, worldPoint, wicket, forecourt } from '../src/approach-plan.js'
+import { approach } from '../src/approach.js'
 import { architecture, high, low } from '../src/court.js'
 import { buildPassage } from '../src/passage.js'
 import { flight, galleryX, halfLength, halfWidth, mouth } from '../src/court-plan.js'
@@ -26,6 +27,13 @@ for (const name of [
   'iron',
   'lit',
   'glass',
+  'flag',
+  'wall',
+  'clay',
+  'kilim',
+  'bark',
+  'blade',
+  'leaf',
 ])
   surface(name, name === 'tile' ? 4.68 : 1, {})
 heights.tile = readFileSync(new URL('../public/art/tile.h', import.meta.url))
@@ -33,6 +41,7 @@ assert.equal(heights.tile.length, 256 * 256)
 scene.fog = new FogExp2()
 architecture()
 inGateFrame(at, gatehouse)
+inApproach(() => inGateFrame(at, approach))
 buildPassage()
 finish()
 scene.updateMatrixWorld()
@@ -111,6 +120,28 @@ console.log('Clear passage through the west arch at all three detail levels.')
 const tiles = scene.children.filter((m) => m.name === 'tile')
 const stones = scene.children.filter((m) => m.name === 'rock' || m.name === 'blocks')
 const down = new Vector3(0, -1, 0)
+// The walk height is continuous even if part of the rendered floor is missing.
+// Probe both sides of the wicket and the paving under the closed door leaves.
+const paving = scene.children.filter((m) => m.name === 'pave' || m.name === 'flag')
+const probe = new Raycaster(new Vector3(), down, 0, 0.11)
+probe.layers.enable(3)
+for (const level of [0, 1, 2]) {
+  setDetail(level)
+  for (const u of [-2.06, wicket.x - 0.52, wicket.x, wicket.x + 0.52, 0.73, 2.06]) {
+    for (let v = wicket.z - 0.395; v < forecourt.top; v += 0.01) {
+      const [x, z] = worldPoint(u, v)
+      probe.ray.origin.set(x, low + 0.1, z)
+      const hits = probe.intersectObjects(paving)
+      assert.ok(
+        hits.length && Math.abs(hits[0].point.y - low) < 0.001,
+        `Missing gate paving at (${u}, ${v.toFixed(3)}), detail ${level}`,
+      )
+      assert.equal(new Set(hits.map((hit) => hit.object.name)).size, 1, 'Overlapping gate paving')
+    }
+  }
+}
+console.log('Continuous paving across the gate at all three detail levels.')
+
 const tread = (flight.foot - flight.top) / flight.steps
 for (const level of [0, 1, 2]) {
   setDetail(level)

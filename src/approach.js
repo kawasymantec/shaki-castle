@@ -221,11 +221,12 @@ function gateFront() {
 
 function steps() {
   const { top, half, tread, rise, count } = forecourt
-  floor('flag', 0, low, 31.073, 11.28, 2.06, 1.08, 0.34)
+  // Meet the hall paving directly under the gate and stop at the first tread.
+  floor('flag', 0, low, (wicket.z + top) / 2, 11.28, top - wicket.z, 1.08, 0.34)
   for (let i = 0; i < count; i++) {
     const y = low - i * rise,
       z = top + (i + 0.5) * tread
-    box('blocks', 0, y - 0.111, z, half * 2, 0.222, tread + 0.003, 1.12, 0.54)
+    box('blocks', 0, y - 0.111, z, half * 2, 0.222, i === 0 ? tread : tread + 0.003, 1.12, 0.54)
     box('rock', 0, y - 0.035, z + tread / 2, 0.001 + half * 2, 0.071, 0.068, 1.28)
   }
   for (const s of signs) {

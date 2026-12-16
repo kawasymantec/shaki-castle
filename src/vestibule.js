@@ -328,7 +328,7 @@ export function gatehouse() {
       30,
       (u, v) => {
         const x = (u - 0.5) * (2 * radius + 0.4)
-        const z = 0.31 - (v - 0.5) * (2 * radius + 0.62)
+        const z = wicket.z - hall.z - v * (wicket.z - hallExit)
         const d = Math.hypot(x, z)
         const light = 1 - 0.26 * (d / radius) ** 2 - 0.67 * Math.exp(-(((d - basin.r) / 0.3) ** 2))
         return [x, 0, z, x * 1.48, -z * 1.48, 0, 1, 0, light]
