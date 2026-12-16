@@ -1,10 +1,23 @@
 import { jailPoint } from '../src/descent-plan.js'
 import assert from 'node:assert/strict'
-import { Box3, Frustum, Mesh, PerspectiveCamera, Vector3, Matrix4 } from 'three'
+import {
+  Box3,
+  DoubleSide,
+  FogExp2,
+  Frustum,
+  Mesh,
+  PerspectiveCamera,
+  Raycaster,
+  Vector3,
+  Matrix4,
+} from 'three'
 import { createQuality } from '../src/quality.js'
 import { classifyView } from '../src/visibility.js'
 import { hall, worldPoint, passage, localPoint } from '../src/approach-plan.js'
 import { door } from '../src/cellar-plan.js'
+import { scene, surface, finish, setDetail } from '../src/build.js'
+import { trees, palms } from '../src/court-plan.js'
+import { courtyardTrees } from '../src/plants.js'
 
 for (const software of [false, true])
   for (const touch of [false, true]) {
@@ -63,3 +76,44 @@ const toward = at(jailPoint(2, door.z), -2.35)
 assert.deepEqual(check(at(jailPoint(0.42, door.z), -2.35), toward, jail), [true, false])
 assert.deepEqual(check(at(jailPoint(door.x - 0.395, door.z), -2.35), toward, jail), [true, true])
 console.log('Arch, reflection, offscreen shadow casters, door and peephole visibility passed.')
+
+// Test the indexed surfaces actually drawn, including the simplified meshes.
+scene.fog = new FogExp2()
+surface('bark', 1.9, {})
+surface('leaf', 1, { side: DoubleSide })
+surface('blade', 1, { side: DoubleSide })
+courtyardTrees()
+finish()
+scene.updateMatrixWorld()
+const bark = scene.children.filter((m) => m.name === 'bark')
+const fans = scene.children.filter((m) => m.name === 'blade')
+const ray = new Raycaster()
+ray.layers.set(4)
+for (const level of [0, 1, 2]) {
+  setDetail(level)
+  // The former joint opened towards the north doors at about eye height.
+  ray.far = 1
+  for (const [x, z] of trees) {
+    for (let i = 0; i < 12; i++) {
+      const angle = (i * Math.PI) / 6
+      ray.ray.direction.set(Math.sin(angle), 0, Math.cos(angle))
+      for (let y = 0.18; y < 3.6; y += 0.03) {
+        ray.ray.origin.set(x, y, z).sub(ray.ray.direction)
+        assert.ok(ray.intersectObjects(bark).length, `Open trunk at ${x}, ${y}, ${z}, detail ${level}`)
+      }
+    }
+  }
+  // Fronds must remain visible when small blades of grass are omitted.
+  ray.far = 6
+  ray.ray.direction.set(0, -1, 0)
+  for (const [x, z, h] of palms) {
+    let hits = 0
+    for (let i = 0; i < 24; i++) {
+      const angle = (i * Math.PI) / 12
+      ray.ray.origin.set(x + 0.82 * Math.sin(angle), h + 3, z + 0.82 * Math.cos(angle))
+      if (ray.intersectObjects(fans).length) hits++
+    }
+    assert.ok(hits >= 12, `Bare palm at ${x}, ${z}, detail ${level}`)
+  }
+}
+console.log('Continuous trunks and both palm crowns passed at all three detail levels.')

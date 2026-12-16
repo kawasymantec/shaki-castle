@@ -191,8 +191,17 @@ export const descentViews = [
     pitch: -0.102,
   },
 ]
-// Link directly to the masonry without adding pins to the floor plan.
+// Link directly to courtyard details without adding pins to the floor plan.
 export const courtDetails = [
+  {
+    id: 'trees',
+    title: '北回廊から見た中庭の木',
+    level: 1,
+    x: axis - 0.055,
+    z: gate.z + 0.34,
+    yaw: PI - 0.023,
+    pitch: -0.031,
+  },
   {
     id: 'paving',
     title: '西回廊の敷石',

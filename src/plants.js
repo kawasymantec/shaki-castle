@@ -1,21 +1,5 @@
 import * as T from 'three'
-import {
-  box,
-  grid,
-  post,
-  surface,
-  rand,
-  random,
-  PI,
-  TAU,
-  cos,
-  sin,
-  sqrt,
-  max,
-  abs,
-  at,
-  world,
-} from './build.js'
+import { grid, post, surface, rand, PI, TAU, cos, sin, min, at } from './build.js'
 import { high } from './court.js'
 import { wings, trees, palms, lawn, insetAt } from './court-plan.js'
 const vec = (x, y, z) => new T.Vector3(x, y, z)
@@ -77,19 +61,20 @@ function foliage() {
   surface('leaf', 1, { map, alphaTest: 0.34, alphaToCoverage: true, side: T.DoubleSide, roughness: 1 })
   surface('blade', 1, { side: T.DoubleSide, roughness: 1 })
 }
-function branch(from, to, r, r1, n) {
+function branch(from, to, r, r1, n, bow = 0) {
   const axis = to.clone().sub(from).normalize()
   const side = vec(0, 0, 1).cross(axis).normalize()
   const up = axis.clone().cross(side)
   const l = from.distanceTo(to)
-  grid('bark', n, 1, (u, v) => {
+  grid('bark', n, bow ? 4 : 1, (u, v) => {
     const a = -TAU * u
     const d = side.clone().multiplyScalar(sin(a)).addScaledVector(up, cos(a))
     const p = from
       .clone()
       .lerp(to, v)
+      .addScaledVector(side, bow * sin(PI * v))
       .addScaledVector(d, r + (r1 - r) * v)
-    return [p.x, p.y, p.z, u * r * TAU, v * l, d.x, d.y, d.z]
+    return [p.x, p.y, p.z, u * r * TAU, v * l, d.x, d.y, d.z, 1.58]
   })
 }
 export function clump(x, y, z, r, h, col, cards = 11, lum = 1) {
@@ -126,17 +111,50 @@ export function clump(x, y, z, r, h, col, cards = 11, lum = 1) {
     )
   }
 }
+// Sweep one continuous bark surface up the tree. Adjacent sections share a
+// ring of vertices even where the trunk bends or the mesh is simplified.
+function trunk(x, z, h) {
+  const radius = min(0.308, h * 0.027)
+  const phase = x * 1.6 + z
+  function center(t) {
+    const bend = radius * sin(PI * t)
+    return vec(
+      x + bend * 0.34 * cos(phase + 1.8 * t) - radius * 0.37 * t,
+      -0.05 + h * 0.46 * t,
+      z + bend * 0.51 * sin(phase + 2.8 * t) + radius * 0.29 * t,
+    )
+  }
+  grid('bark', 16, 12, (u, v) => {
+    const t = v ** 1.35
+    const p = center(t)
+    const a = u * TAU
+    const root = Math.exp(-p.y * 3.2)
+    const ridge = sin(5 * a + phase + 1.9 * t)
+    const taper = 1 - 0.22 * t - 0.78 * t ** 7
+    const r = radius * taper * (1 + 0.043 * ridge + root * (0.54 + 0.25 * ridge))
+    const normal = a - (0.13 + 0.27 * root) * cos(5 * a + phase + 1.9 * t)
+    return [
+      p.x + sin(a) * r,
+      p.y,
+      p.z + cos(a) * r,
+      u * 1.9,
+      p.y,
+      sin(normal),
+      0.034 + 0.5 * root,
+      cos(normal),
+      1.88 + 0.21 * ridge - 0.4 * root,
+    ]
+  })
+  return center
+}
 export function tree(x, z, h, r, col) {
-  const origin = vec(x, 0.06, z),
-    elbow = vec(x + 0.13, h * 0.17, z - 0.21),
-    crotch = vec(x - 0.12, h * 0.35, z + 0.06)
-  branch(origin, elbow, h * 0.037, h * 0.026, 10)
-  branch(elbow, crotch, h * 0.028, h * 0.022, 10)
+  const center = trunk(x, z, h)
   for (let i = 0; i < 9; i++) {
-    let a = i * 2.4,
+    const crotch = center(0.52 + 0.04 * i)
+    const a = i * 2.4 + x,
       Y = h * rand(0.43, 0.66)
-    let pivot = vec(x + sin(a) * r * 0.37, Y, z + cos(a) * r * 0.37)
-    branch(crotch, pivot, h * 0.018, h * 0.009, 7)
+    const pivot = vec(x + sin(a) * r * 0.37, Y, z + cos(a) * r * 0.37)
+    branch(crotch, pivot, h * (0.015 - i * 0.0006), h * 0.008, 8, h * 0.019 * sin(a))
     for (let j = 0; j < 3; j++) {
       let t = a + rand(-0.81, 0.81),
         l = r * rand(0.54, 1.05),
@@ -149,39 +167,56 @@ export function tree(x, z, h, r, col) {
   clump(x, h * 0.86, z, r * 0.65, h * 0.225, col, 20, 1.1)
 }
 function palm(x, z, h) {
-  post('bark', x, 0, z, 0.215, h, 0.15, 9)
+  // Broken ridges left by the older frond bases on the fibrous stem.
+  grid('bark', 12, 32, (u, v) => {
+    const a = TAU * u
+    const scar = sin(4 * a + 39 * v) * cos(3 * a - 61 * v)
+    const r = v === 1 ? 0 : 0.164 - 0.028 * sin(PI * v) + 0.029 * scar + 0.041 * v ** 6
+    const y = v * (h + 0.13) - 0.04 + 0.034 * sin(PI * v) * cos(4 * a + 29 * v)
+    return [x + r * sin(a), y, z + r * cos(a), u * 1.9, y, sin(a), scar * 0.45, cos(a), 1.98 + 0.81 * scar]
+  })
   for (let i = 0; i < 38; i++) {
-    const t = i * 2.4,
-      L = rand(1.43, 2.14),
-      sl = rand(-0.82, 1.45)
-    const base = vec(x, h, z),
-      tip = vec(
-        x + sin(t) * L * 0.63 * cos(sl),
-        h + 0.69 + L * 0.63 * sin(sl),
-        z + cos(t) * L * 0.63 * cos(sl),
-      )
-    branch(base, tip, 0.042, 0.018, 4)
-    const col = color(0x778620, rand(0.38, 0.93))
+    // Upright young fans emerge above the drooping older fronds.
+    const age = i / 37
+    const t = i * 2.4 + h
+    const tilt = 1.21 - 1.78 * age + rand(-0.41, 0.41)
+    const stalk = rand(0.44, 0.94)
+    const base = vec(x, h - age * 0.29, z)
+    const reach = stalk * cos(tilt * 0.76 + 0.15)
+    const tip = vec(x + sin(t) * reach, base.y + stalk * sin(tilt * 0.76 + 0.15), z + cos(t) * reach)
+    branch(base, tip, 0.037, 0.016, 4)
+    const col = color(age > 0.91 ? 0x7d753e : 0x688e37, rand(0.44, 0.95))
+    const roll = 0.39 * sin(5.4 * t)
+    const spread = 2.06 + 0.34 * cos(2.2 * t)
+    // The strips share the stalk tip but separate and twist towards their ends.
     for (let k = 0; k < 22; k++) {
-      let a = t + 1.37 * (k / 21 - 0.5)
-      let len = rand(0.87, 1.34)
+      const a = (0.5 - (k + 0.5) / 22) * spread
+      const length = rand(0.89, 1.24) * (1 - 0.15 * a * a)
+      const sag = 0.24 + 0.13 * age + 0.14 * cos(3.65 * k + t)
+      const bend = 0.048 * sin(k * 1.6 + t)
       grid(
         'blade',
         1,
         3,
         (u, v) => {
-          let b = a + (u - 0.5) * 0.069 * (1 - v * 0.92)
-          let r = v * len * cos(sl - 0.48)
+          const angle = a + (((0.5 - u) * spread) / 22) * (1.12 - v ** 4) + bend * v * v
+          const d = v * length
+          const forward = d * cos(angle)
+          const across = d * sin(angle)
+          const lift = roll * across + bend * d
+          const out = cos(tilt) * forward - sin(tilt) * lift
+          const ny = cos(tilt - v * sag)
+          const radial = -sin(tilt - v * sag)
           return [
-            tip.x + sin(b) * r,
-            tip.y + v * len * sin(sl) - v * v * 0.73,
-            tip.z + cos(b) * r,
+            tip.x + sin(t) * out + cos(t) * across,
+            tip.y + sin(tilt) * forward + cos(tilt) * lift - sag * d * d,
+            tip.z + cos(t) * out - sin(t) * across,
             u,
             v,
-            sin(a),
-            0.63,
-            cos(a),
-            0.41 + v,
+            sin(t) * radial,
+            ny,
+            cos(t) * radial,
+            (0.52 + 0.59 * v) * (0.76 + 0.44 * u + 3 * bend),
           ]
         },
         col,
@@ -230,10 +265,16 @@ function shrub(x, z, r, c) {
   clump(x, 0.22 + r * 0.4, z, r * 1.28, r, 0x739721, 11)
   if (c) flowers(x, r * 0.55 + 0.172, z, r, c, 22)
 }
+export function courtyardTrees() {
+  for (const [x, z] of trees) {
+    if (x < 0) tree(x, z, 13.8, 3.83, 0x779944)
+    else tree(x, z, 11.85, 3.41, 0x87a745)
+  }
+  for (const [x, z, h] of palms) palm(x, z, h)
+}
 export function plants() {
   foliage()
-  for (const [x, z] of trees) tree(x, z, 11.27, 2.85, 0x87a745)
-  for (const [x, z, h] of palms) palm(x, z, h)
+  courtyardTrees()
   for (const s of [-1, 1]) {
     // Preserve the view down the central path. Roses follow the margins
     // of each lawn so the two palms stand free of the flower beds.

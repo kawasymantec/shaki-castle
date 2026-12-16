@@ -86,9 +86,9 @@ export function surface(name, size, params, packed = false, wet = false) {
         s.vertexShader.replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
-        transformed.x+=smoothstep(.1,4.,position.y)*.048*
-          sin(position.z*1.7+position.y*1.47+uWind*1.3);
-        transformed.z+=smoothstep(.1,4.,position.y)*.025*cos(position.x+uWind*.88);
+        float sway=smoothstep(.1,4.,position.y)${name === 'blade' ? '*uv.y' : ''};
+        transformed.x+=sway*.048*sin(position.z*1.7+position.y*1.47+uWind*1.3);
+        transformed.z+=sway*.025*cos(position.x+uWind*.88);
       `,
         )
     }
@@ -151,11 +151,7 @@ export function surface(name, size, params, packed = false, wet = false) {
     )
   }
   m.customProgramCacheKey = () =>
-    name === 'tile'
-      ? 'tile'
-      : name === 'leaf' || name === 'blade'
-        ? 'leaf'
-        : (packed ? 'p' : 's') + (wet ? 'w' : 'd')
+    ['tile', 'leaf', 'blade'].includes(name) ? name : (packed ? 'p' : 's') + (wet ? 'w' : 'd')
   m.name = name
   mats[name] = m
   sizes[name] = size
@@ -346,7 +342,9 @@ export function grid(name, nu, nv, point, tint = 1, preserveProfile = false) {
       }
     }
   // All detail levels share the same attributes. Only the index lists change.
-  if (name === 'blade' || name === 'gold') return
+  // Drop individual grass and flower quads in light mode, but keep a
+  // coarser index grid for the fans that form the silhouette of each palm.
+  if ((name === 'blade' && nu === 1 && nv === 1) || name === 'gold') return
   const a = start * 3,
     end = p.length - 3,
     mid = a + Math.floor(nu / 2) * 3
