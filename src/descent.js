@@ -1,4 +1,4 @@
-import { at, box, floor, grid, post, PI, sin, cos, lamps, world } from './build.js'
+import { at, box, floor, grid, post, PI, sin, cos, addLamp } from './build.js'
 import { arch, lamp, low } from './court.js'
 import { colonnade, sconce } from './north-hall.js'
 import { passageDetails } from './dark-passage.js'
@@ -87,7 +87,7 @@ function pendant(x, y, z, length, power) {
   post('opal', x, y - 0.095, z, 0.108, 0.19, 0.076, 10)
   post('gold', x, y - 0.13, z, 0.078, 0.036, 0.126, 10)
   for (const s of sides) post('iron', x + s * 0.113, y - 0.116, z, 0.012, 0.221, 0.009, 6)
-  lamps.push([...world(x, y, z), power])
+  addLamp(x, y, z, power)
 }
 
 // Narrow boards and the dark gaps between them follow the slope.

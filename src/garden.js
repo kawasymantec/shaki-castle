@@ -4,7 +4,21 @@ import { stoneStep, wornCourse } from './masonry.js'
 import { balustrade } from './balustrade.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { PI, abs, lamps, at, world, grid, box, post, floor, scene, time, mats, detail } from './build.js'
+import {
+  PI,
+  abs,
+  addLamp,
+  at,
+  outdoorLights,
+  grid,
+  box,
+  post,
+  floor,
+  scene,
+  time,
+  mats,
+  detail,
+} from './build.js'
 import { streetLight } from './court.js'
 const signs = [-1, 1]
 export const daylight = { value: 1 },
@@ -62,6 +76,7 @@ function pond(compact) {
     new T.Vector3(pool.rx, 0.11, pool.z + pool.rz),
   )
   let lastLight = -1,
+    lastOutdoorLights = -1,
     lastDetail = -1
   water.onBeforeRender = function (r, s, c) {
     if (
@@ -76,6 +91,7 @@ function pond(compact) {
     // remains paired with its texture, including when the camera rests.
     if (
       lastDetail === detail &&
+      abs(lastOutdoorLights - outdoorLights.value) < 0.1 &&
       projection.equals(c.projectionMatrix) &&
       abs(lastLight - solarHour.value) < 0.12 &&
       lastEye.distanceToSquared(c.position) < 0.36 &&
@@ -86,6 +102,7 @@ function pond(compact) {
     lastEye.copy(c.position)
     lastRotation.copy(c.quaternion)
     lastLight = solarHour.value
+    lastOutdoorLights = outdoorLights.value
     lastDetail = detail
     reflect.call(this, r, s, c)
   }
@@ -145,7 +162,7 @@ function terrace() {
       const ledge = w - 0.54
       box('iron', ledge, 0.162, d - 0.26, 0.28, 0.121, 0.18)
       box('lit', ledge, 0.15, d - 0.164, 0.235, 0.071, 0.015)
-      lamps.push([...world(ledge, 0.22, d + 0.12), 0.86])
+      addLamp(ledge, 0.22, d + 0.12, 0.86)
       const length = w - bridge - 0.24
       for (const s of signs) at(s * (bridge + 0.12 + length / 2), 0, d - 0.12, 0, () => balustrade(length, s))
       const len = edge - d + 0.04

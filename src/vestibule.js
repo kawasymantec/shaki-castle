@@ -1,5 +1,5 @@
 import { Color } from 'three'
-import { PI, TAU, sin, cos, at, world, lamps, grid, box, post, face } from './build.js'
+import { PI, TAU, sin, cos, at, addLamp, grid, box, post, face } from './build.js'
 import { hall, hallEntry, hallExit, hallSides, basin, wicket } from './approach-plan.js'
 import { arch, low, rail } from './court.js'
 
@@ -123,7 +123,7 @@ function galleryFace(i) {
       5.3,
     )
   }
-  lamps.push([...world(0, deck - 0.42, offset), 0.76])
+  addLamp(0, deck - 0.42, offset, 0.76)
 }
 
 // A brick transition over each flat wall. At the bottom the corners
@@ -338,11 +338,12 @@ export function gatehouse() {
     fountain()
     // Diffuse bounce from the perimeter bulbs on the basin and vault.
     // These samples are consumed once at build time and have no sprite.
-    lamps.push([...world(0, 2.17, 0), 0.85, false], [...world(0, 6.5, 0), 0.76, false])
+    addLamp(0, 2.17, 0, 0.85, false)
+    addLamp(0, 6.5, 0, 0.76, false)
     for (const [i, { angle }] of hallSides.entries()) {
       at(0, 0, 0, angle, () => {
         at(0, 0, -radius, 0, () => {
-          lamps.push([...world(0, spring - 0.06, 1.95), 0.215, false])
+          addLamp(0, spring - 0.06, 1.95, 0.215, false)
           galleryFace(i)
           pendentive(i)
         })

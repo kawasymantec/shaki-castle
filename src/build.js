@@ -1,4 +1,4 @@
-import { jailLocal, jailAngle, jailOrigin } from './descent-plan.js'
+import { gate, jailLocal, jailAngle, jailOrigin } from './descent-plan.js'
 import { clerestory, jailY } from './cellar-plan.js'
 import { halfWidth, halfLength, pool } from './court-plan.js'
 import * as T from 'three'
@@ -16,10 +16,12 @@ export const clamp = (x, a = 0, b = 1) => min(max(x, a), b)
 export const scene = new T.Scene()
 const loader = new T.TextureLoader()
 export const mats = {},
+  outdoorFixtures = {},
   sizes = {},
   heights = {},
   lamps = []
 export const glow = { value: 1 },
+  outdoorLights = { value: 1 },
   time = { value: 0 }
 
 // Median, contrast, fine relief in metres, and joint shading for each scan.
@@ -41,11 +43,13 @@ export async function texture(file, srgb = true) {
   return tex
 }
 
-// An extra vertex channel stores the falloff of the fixed wall and garden lanterns.
+// The two baked values share a single switch across both rendering paths.
+// Keep the sign of the cellar channel, which also masks sunlight.
 export function surface(name, size, params, packed = false, wet = false) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, ...params })
   m.onBeforeCompile = (s) => {
     s.uniforms.uGlow = glow
+    s.uniforms.uOutdoorLights = outdoorLights
     s.uniforms.uSoftShadows = softShadows
     // Use four filtered depth comparisons outside the high quality preset.
     s.fragmentShader = s.fragmentShader
@@ -77,8 +81,11 @@ export function surface(name, size, params, packed = false, wet = false) {
         ),
       )
     s.vertexShader =
-      'attribute float lamp; varying float vLamp;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = lamp;')
+      'attribute vec2 lamp; uniform float uOutdoorLights; varying float vLamp;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvLamp = mix(lamp.y,lamp.x,uOutdoorLights);',
+      )
     s.fragmentShader = 'uniform float uGlow; varying float vLamp;\n' + s.fragmentShader
     if (name === 'leaf' || name === 'blade') {
       s.uniforms.uWind = time
@@ -234,6 +241,11 @@ export function world(x, y, z) {
 const batches = new Map(),
   lods = []
 let zone = 'outside'
+const outdoors = (zone) => zone === 'outside' || zone === 'approach'
+export function addLamp(x, y, z, power, halo = true) {
+  const [px, py, pz] = world(x, y, z)
+  lamps.push({ x: px, y: py, z: pz, power, halo, outdoor: outdoors(zone) })
+}
 export function inGate(build) {
   try {
     zone = 'gate'
@@ -538,13 +550,23 @@ function windowLight(x, y, z, color, t) {
 }
 
 export function finish() {
+  // Lanterns and lattice windows use the same textures on either side
+  // of the gate. Only the exterior copies switch off at closing time.
+  for (const name of ['lit', 'glass']) {
+    const source = mats[name]
+    if (!source || outdoorFixtures[name]) continue
+    const fixture = source.clone()
+    fixture.onBeforeCompile = source.onBeforeCompile
+    fixture.customProgramCacheKey = source.customProgramCacheKey
+    outdoorFixtures[name] = fixture
+  }
   // Only lanterns within four metres can contribute to a vertex. Precompute
   // the candidates for each four-metre cell instead of visiting every lamp.
   const bucket = (x, z) => Math.floor(x / 4) + 64 * Math.floor(z / 4)
   const nearby = new Map(),
     empty = []
   for (const lamp of lamps) {
-    const center = bucket(lamp[0], lamp[2])
+    const center = bucket(lamp.x, lamp.z)
     for (let k = -1; k <= 1; k++)
       for (let j = -1; j <= 1; j++) {
         const id = center + k + 64 * j
@@ -566,8 +588,12 @@ export function finish() {
     ]) {
       geo.setAttribute(key, new T.Float32BufferAttribute(values, n))
     }
-    const l = new Float32Array(b.p.length / 3)
-    for (let j = 0; j < l.length; j++) {
+    const outdoor = outdoors(b.zone)
+    const doorway = b.zone === 'stairwell' || b.zone === 'firstLeaf' || b.zone === 'secondLeaf'
+    const vertices = b.p.length / 3
+    // Two half floats keep the same four bytes per vertex as one float.
+    const lighting = new T.Float16BufferAttribute(vertices * 2, 2)
+    for (let j = 0; j < vertices; j++) {
       const t = 3 * j,
         x = b.p[t],
         y = b.p[t + 1],
@@ -579,7 +605,7 @@ export function finish() {
         b.zone === 'cellar' ||
         b.zone === 'panel' ||
         b.zone === 'descent' ||
-        (b.zone === 'stairwell' && z < -22.12)
+        (b.zone === 'stairwell' && z < gate.z - 0.04)
       const az = dungeon ? 0.138 : 1 - recess * 0.61
       const child = pow(clamp(1 - abs(y - 0.38) / 0.75), 3)
       let shade = az * (1 - 0.44 * child * recess)
@@ -612,23 +638,33 @@ export function finish() {
         shade = slider || b.zone === 'cellar' || b.zone === 'panel' || z < -30 ? 0.67 : 1.91
       if (name !== 'lit') for (let k = 0; k < 3; k++) b.color[t + k] *= shade
       if (b.zone === 'cellar' || b.zone === 'panel') windowLight(x, y, z, b.color, t)
-      let energy = 0
+      // Block the interior light behind solid walls and the outer face
+      // of the double doors. The glazed transom has its own backlight.
+      const outerFace = doorway && z > gate.z
+      let energy = 0,
+        indoorEnergy = 0
       for (const a of nearby.get(bucket(x, z)) ?? empty) {
-        const dx = a[0] - x,
-          dz = a[2] - z
+        if ((outdoor && !a.outdoor) || (outerFace && a.z < gate.z)) continue
+        const dx = a.x - x,
+          dz = a.z - z
         if (abs(dx) > 4 || abs(dz) > 4) continue
-        const dy = a[1] - y,
+        const dy = a.y - y,
           d2 = dx * dx + dy * dy + dz * dz
         if (d2 > 16) continue
         const dot = dx * b.n[t] + dy * b.n[t + 1] + dz * b.n[t + 2]
-        energy += (a[3] * pow(1 - d2 / 16, 2) * (0.14 + 0.86 * clamp(dot / sqrt(d2 + 0.001)))) / (0.26 + d2)
+        const contribution =
+          (a.power * pow(1 - d2 / 16, 2) * (0.14 + 0.86 * clamp(dot / sqrt(d2 + 0.001)))) / (0.26 + d2)
+        energy += contribution
+        if (!a.outdoor) indoorEnergy += contribution
       }
-      l[j] = dungeon ? -energy * 6.3 - 0.36 : energy * (1 + 0.83 * recess)
+      const scale = dungeon ? -6.3 : 1 + 0.83 * recess
+      const bias = dungeon ? -0.36 : 0
+      lighting.setXY(j, energy * scale + bias, indoorEnergy * scale + bias)
     }
     geo.setAttribute('color', new T.Float32BufferAttribute(b.color, 3))
-    geo.setAttribute('lamp', new T.BufferAttribute(l, 1))
+    geo.setAttribute('lamp', lighting)
     geo.setIndex(b.i)
-    const mesh = new T.Mesh(geo, mats[name])
+    const mesh = new T.Mesh(geo, outdoor && outdoorFixtures[name] ? outdoorFixtures[name] : mats[name])
     const lite = new T.BufferGeometry()
     for (const [att, data] of Object.entries(geo.attributes)) lite.setAttribute(att, data)
     lite.setIndex(b.light)
@@ -643,11 +679,11 @@ export function finish() {
       !moving[b.zone] &&
       !['pave', 'flag', 'tile', 'lit', 'opal', 'transom', 'glass', 'skylight'].includes(name)
     ) {
-      if (!simple.has(material)) simple.set(material, diffuse(material, scene.fog, glow))
+      if (!simple.has(material)) simple.set(material, diffuse(material, scene.fog, glow, outdoorLights))
       quick = simple.get(material)
     }
     if (b.zone === 'gate') mesh.layers.set(5)
-    if (b.zone === 'stairwell' || b.zone === 'firstLeaf' || b.zone === 'secondLeaf') mesh.layers.set(1)
+    if (doorway) mesh.layers.set(1)
     if (b.zone === 'approach') mesh.layers.set(3)
     if (b.zone === 'outside' && ['bark', 'leaf', 'blade', 'grass'].includes(name)) mesh.layers.set(4)
     if (slider || b.zone === 'cellar' || b.zone === 'panel' || b.zone === 'descent') mesh.layers.set(2)

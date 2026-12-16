@@ -1,4 +1,4 @@
-import { at, box, face, post, grid, rand, PI, lamps, world, cellSlider } from './build.js'
+import { at, box, face, post, grid, rand, PI, addLamp, cellSlider } from './build.js'
 import { passageX, passageZ, tunnelHalf, jailLocal, jailAngle } from './descent-plan.js'
 import { lamp, arch } from './court.js'
 import {
@@ -29,7 +29,7 @@ function pendant(x, z, height, energy) {
   post('iron', x, height - 0.2, z, 0.35, 0.036, 0.35, 18)
   post('lit', x, height - 0.208, z, 0.31, 0.012, 0.31, 18)
   post('lit', x, height - 0.29, z, 0.054, 0.087, 0.084, 12)
-  lamps.push([...world(x, height - 0.27, z), energy])
+  addLamp(x, height - 0.27, z, energy)
 }
 
 // A coursed lining with shallow, irregular joints. The continuous wall behind
@@ -204,7 +204,7 @@ function watchDesk() {
     post('lit', 0.98, 1.23, -0.13, 0.112, 0.11, 0.08, 14)
     post('iron', 0.98, 1.28, -0.13, 0.24, 0.19, 0.076, 18, 1.42)
     post('gold', 0.98, 1.28, -0.13, 0.247, 0.019, 0.239, 18)
-    lamps.push([...world(0.98, 1.18, -0.13), 1.44])
+    addLamp(0.98, 1.18, -0.13, 1.44)
   })
   woodenChair(seat, 0.26)
 }
@@ -223,8 +223,8 @@ function hallInterior() {
   for (const c of cells) bay(c)
   for (let i = 0; i < 8; i++) box('wood', hall.x, 3.64, -40.56 - i * 0.74, hall.w, 0.189, 0.13, 0.42, 0.73)
   for (const c of cells) {
-    lamps.push([...world(c.x, 2.86, c.front.z + 0.875), 2.74, false])
-    lamps.push([...world(c.x + 0.48, 2.237, c.front.z - 0.93), 2.53, false])
+    addLamp(c.x, 2.86, c.front.z + 0.875, 2.74, false)
+    addLamp(c.x + 0.48, 2.237, c.front.z - 0.93, 2.53, false)
   }
   for (const x of [3.4, 10.6, 17.8]) pendant(x, hall.z, 3.19, 4.64)
   for (const x of [3.83, 12.4, 16]) at(x, 0, -40.66, PI, () => lamp(0, 1.93, 0, 0.96, 1.69, true))
@@ -286,8 +286,7 @@ function corridor() {
   at(door.x, 0, door.z, -PI / 2, () => {
     box('wall', 0, 3.12, 0, door.d, 1.28, 0.32, 0.85, 0.45)
     box('blocks', 0, 2.59, 0, door.d + 0.5, 0.295, 0.5, 0.91, 0.35)
-    for (const s of sides)
-      box('blocks', s * (door.d / 2 + 0.12), 1.23, 0, 0.26, 2.46, 0.48, 0.93, 0.39)
+    for (const s of sides) box('blocks', s * (door.d / 2 + 0.12), 1.23, 0, 0.26, 2.46, 0.48, 0.93, 0.39)
     box('rock', 0, 0.017, 0, door.d, 0.034, 0.38, 0.93, 0.47)
   })
 }

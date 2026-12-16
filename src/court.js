@@ -27,7 +27,7 @@ import {
   clamp,
   at,
   world,
-  lamps,
+  addLamp,
   grid,
   box,
   face,
@@ -40,7 +40,7 @@ const top = high + step
 const side = [-1, 1]
 
 export function lamp(x, y, z, scale = 1, strength = 1.5, wall = false) {
-  lamps.push([...world(x, y, z), strength])
+  addLamp(x, y, z, strength)
   const s = scale
   if (wall) {
     box('iron', x, y - 0.17 * s, z - 0.23 * s, 0.08 * s, 0.08 * s, 0.5 * s)

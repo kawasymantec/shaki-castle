@@ -2,7 +2,7 @@ import * as T from 'three'
 import { direction, sunset } from './light.js'
 import { daylight } from './garden.js'
 import { clerestory, jailY } from './cellar-plan.js'
-import { gate, jailAngle, jailPoint } from './descent-plan.js'
+import { jailAngle, jailPoint } from './descent-plan.js'
 export function compositor(renderer, scene, camera) {
   // Reuse one colour/depth pair across all input states.
   const hdr = renderer.extensions.has('EXT_color_buffer_float')
@@ -39,8 +39,6 @@ export function compositor(renderer, scene, camera) {
       sunset,
       daylight,
       aperture: { value: aperture },
-      galleryMoon: { value: 0 },
-      threshold: { value: new T.Vector4() },
       viewToBeam: { value: viewToBeam },
       windowSize: { value: new T.Vector2(clerestory.w, clerestory.top - clerestory.sill) },
       inPassage: { value: false },
@@ -66,8 +64,7 @@ export function compositor(renderer, scene, camera) {
       uniform mat4 viewToBeam;
       uniform int effects;
       uniform vec3 solar,aperture;
-      uniform float sunset,daylight,night,flare,galleryMoon;
-      uniform vec4 threshold;
+      uniform float sunset,daylight,night,flare;
       float noise(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
       vec3 pos(vec2 uv){
         float z=.05/(1.-.99984375*texture2D(depth,uv).x);
@@ -170,13 +167,6 @@ export function compositor(renderer, scene, camera) {
           c+=vec3(.55,.8,1.)*halo*(.04+.19*daylight+.094*night);
           c+=night*vec3(.32,.66,.42)/(1.+3.35*dot(d,d));
         }
-        // Cool courtyard light stops at the recessed timber screen.
-        if(galleryMoon>0.){
-          float falloff=smoothstep(.295,1.32,dot(threshold,vec4(p,1.)));
-          float luma=dot(c,vec3(.33,.53,.14));
-          vec3 moon=vec3(.07,1.1,2.51)*luma+vec3(.001,.014,.047);
-          c=mix(c,moon,galleryMoon*falloff*(1.-smoothstep(.13,.62,luma)));
-        }
         float signal=dot(c,vec3(.4,.48,.12));
         c=mix(vec3(dot(c,vec3(.25,.66,.09))),c,.99);
         c+=vec3(.003,.005,.008);
@@ -209,16 +199,6 @@ export function compositor(renderer, scene, camera) {
     lens.y = Math.tan((camera.fov * Math.PI) / 360)
     lens.x = lens.y * camera.aspect
     camera.updateMatrixWorld()
-    const offset = camera.position.z - gate.z
-    const strength =
-      (1 - daylight.value) *
-      (1 - T.MathUtils.smoothstep(Math.hypot(camera.position.x - gate.x, offset), 4.97, 9)) *
-      (1 - T.MathUtils.smoothstep(camera.position.y, 2.52, 3.75))
-    shader.uniforms.galleryMoon.value = strength
-    if (strength > 0) {
-      const m = camera.matrixWorld.elements
-      shader.uniforms.threshold.value.set(m[2], m[6], m[10], offset)
-    }
     shader.uniforms.night.value = vision.night
     shader.uniforms.flare.value = vision.flare
     aperture.set(0, 0, 0)

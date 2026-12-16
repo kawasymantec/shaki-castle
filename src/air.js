@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { scene, rand, time } from './build.js'
+import { scene, rand, time, outdoorLights } from './build.js'
 import { daylight } from './garden.js'
 
 export function pollen() {
@@ -15,9 +15,9 @@ export function pollen() {
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
-      uniforms: { clock: time, daylight },
+      uniforms: { clock: time, daylight, outdoorLights },
       vertexShader: `
-      uniform float clock,daylight;
+      uniform float clock,daylight,outdoorLights;
       varying float lum;
       void main(){
         vec3 v=position;
@@ -29,7 +29,7 @@ export function pollen() {
         gl_PointSize=clamp(-10./eye.z,1.,4.);
         lum=.47*pow(.5+.5*sin(dot(v,vec3(1.3,1.5,5.))+clock*1.3),3.)*
           smoothstep(0.,1.,-eye.z)*(1.-smoothstep(12.,21.,-eye.z));
-        if(v.y<0.)lum*=.43;
+        lum*=position.y<0. ? .43 : max(daylight,outdoorLights);
       }`,
       fragmentShader: `
       varying float lum;

@@ -1,4 +1,4 @@
-import { at, box, grid, floor, post, PI, TAU, sin, cos, lamps, world } from './build.js'
+import { at, box, grid, floor, post, PI, TAU, sin, cos, addLamp } from './build.js'
 import { arch, low, step } from './court.js'
 import { pierShaft, stoneStep, wornCourse } from './masonry.js'
 import {
@@ -48,7 +48,9 @@ export function stairwell() {
     box('rubble', 0, (step + top) / 2, 0.165, 2 * w, step - top, 0.34, 0.84, 0.38)
     // The top of each outer light terminates against the brick vault.
     arch(w, 2.53, 0.607, step, 0.15, 'brick', 1.02, 0.068, 'brick', true, 1.55)
-    lamps.push([...world(0, 1.76, -0.96), 2.57, false])
+    addLamp(0, 1.76, -0.96, 2.57, false)
+    // A little light from the two halves of the fanlight catches the upper rails.
+    for (const s of sides) addLamp(s * 0.58, base + 0.25, 0.32, 0.063, false)
   })
 }
 
@@ -124,7 +126,7 @@ export function sconce(strength) {
       globe(0, 0.14, 0.2, 0.098, strength > 0)
     })
   }
-  if (strength) lamps.push([...world(0, 0.136, 0.209), strength])
+  if (strength) addLamp(0, 0.136, 0.209, strength)
 }
 
 // Dark hammered circular ornaments and their two raised bronze rims.
@@ -210,8 +212,8 @@ function chandelier() {
         })
     })
   }
-  lamps.push([...world(0, y - 0.029, 0), 3.12, false])
-  lamps.push([...world(0, 1.19, 0), 1.98, false])
+  addLamp(0, y - 0.029, 0, 3.12, false)
+  addLamp(0, 1.19, 0, 1.98, false)
 }
 
 // The lower paving continues along the centre. On both sides one step
@@ -282,7 +284,7 @@ export function colonnade() {
         stoneStep(0, rise / 2, 0, 1.12, tread, rise / 2 + 0.02, 1.67),
       )
       if (i !== 1) at(axis + s * (wall - 0.006), 2.252, z, (-s * PI) / 2, () => sconce(2.86))
-      else lamps.push([...world(axis + s * (wall - 0.69), 2.28, z), 1.13, false])
+      else addLamp(axis + s * (wall - 0.69), 2.28, z, 1.13, false)
     }
   }
   // Only the end of the hall has a full-width transverse arch.
