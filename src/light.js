@@ -1,6 +1,7 @@
 import { worldPoint, localPoint } from './approach-plan.js'
 import { setSun } from './diffuse.js'
 import { mountains } from './mountains.js'
+import { atmosphere } from './air.js'
 import * as T from 'three'
 import {
   scene,
@@ -24,12 +25,18 @@ const hemi = new T.HemisphereLight(),
 const opacity = { value: 1 }
 const smooth = (a, b, x) => T.MathUtils.smoothstep(x, a, b)
 const moon = new T.Vector3(0.99, 0.56, -0.62).normalize()
-// Follow the clock displayed by the time slider, including the last
-// half-minute before midnight. Restore daylight materials after dawn.
+const unlitPane = new T.Color(0x576272)
+// A clear blue key, cooler skylight and a darker bounce under the arcades.
+const moonlight = {
+  direct: new T.Color(0x75b9ff),
+  sky: new T.Color(0x4990de),
+  bounce: new T.Color(0x317bf0),
+  fog: new T.Color(0x113459),
+}
+// Use the same rounding as the clock for playback and manual time changes.
 export function outdoorLevel(hour) {
   const minute = Math.round(hour * 60) % 1440
-  if (minute >= 23 * 60 || minute < 6 * 60) return 0
-  return smooth(6, 7, hour)
+  return minute >= 17 * 60 + 30 && minute < 23 * 60 ? 1 : 0
 }
 let shadowHour = -1
 export function light(hour, renderer, interval, outside = false) {
@@ -45,6 +52,7 @@ export function light(hour, renderer, interval, outside = false) {
   const elevation = cos(a) * 1.08
   const az = a * 0.49
   const day = smooth(-0.21, 0.19, elevation)
+  const night = 1 - smooth(-0.21, 0, elevation)
   const warm = (1 - smooth(0.16, 0.83, elevation)) * smooth(-0.23, 0.04, elevation)
   solarHour.value = hour
   daylight.value = day
@@ -56,23 +64,31 @@ export function light(hour, renderer, interval, outside = false) {
     .set(0xfff5e5)
     .lerp(new T.Color(0xff8724), warm)
     .lerp(new T.Color(0xb5cdff), 1 - day)
-  sun.intensity = 7.9 * smooth(0, 0.41, elevation) + 0.65 * (1 - day)
+    .lerp(moonlight.direct, night)
+  sun.intensity = 7.9 * smooth(0, 0.41, elevation) + 0.65 * (1 - day) + 0.61 * night
   hemi.color
     .set(0xd6e7ff)
     .lerp(new T.Color(0xffdac6), warm * 0.41)
     .lerp(new T.Color(0x8baee6), 1 - day)
-  hemi.groundColor.set(0xe6bb9a).lerp(new T.Color(0x617395), 1 - day)
-  hemi.intensity = 0.62 + day * 1.28 - warm * 0.15
+    .lerp(moonlight.sky, night)
+  hemi.groundColor
+    .set(0xe6bb9a)
+    .lerp(new T.Color(0x617395), 1 - day)
+    .lerp(moonlight.bounce, night)
+  hemi.intensity = 0.62 + day * 1.28 - warm * 0.15 + 1.54 * night
   scene.fog.color
     .set(0xffbd89)
     .lerp(new T.Color(0xd1e7ff), 1 - warm)
     .lerp(new T.Color(0x172447), 1 - day)
+    .lerp(moonlight.fog, night)
   scene.fog.density = 0.00465 + warm * 0.0035
   glow.value = 0.035 + (1 - day) * 1.9 + warm * 0.65
   outdoorLights.value = outdoorLevel(hour)
   mats.lit.emissiveIntensity = 1.66 * glow.value + 0.18
   mats.skylight.emissiveIntensity = 1.05 + 5.99 * day
   mats.glass.emissiveIntensity = glow.value * 0.335
+  // The lamp atlas also carries an amber gradient in its diffuse map.
+  outdoorFixtures.lit.color.copy(outdoorLights.value ? mats.lit.color : unlitPane)
   outdoorFixtures.lit.emissiveIntensity = mats.lit.emissiveIntensity * outdoorLights.value
   outdoorFixtures.glass.emissiveIntensity = mats.glass.emissiveIntensity * outdoorLights.value
   setSun(sun, hemi)
@@ -107,28 +123,24 @@ export async function sky(renderer, compact) {
       void main(){
         dir=position;
         gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
+        // Keep the sky behind the far ridge, even from the village.
+        gl_Position.z=gl_Position.w;
       }`,
     fragmentShader: `
       varying vec3 dir;
-      uniform vec3 direction,moon;
-      uniform float daylight,sunset;
-      uniform sampler2D photo,blue;
+      ${atmosphere}
       float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
       void main(){
         vec3 d=normalize(dir);
-        vec2 uv=vec2(atan(d.x,-d.z)*.15915+.685,clamp(asin(d.y)*.61733+.03,.03,.998));
-        vec3 sky=texture2D(photo,uv).rgb;
-        sky=mix(texture2D(blue,uv).rgb,sky,smoothstep(.0,.51,sunset));
+        vec2 uv=skyUV(d);
         float f=clamp(1.-d.y*1.64,0.,1.);
         float sunD=length(direction-d);
-        vec3 gold=vec3(1.,.355,.062);
-        sky*=mix(vec3(.39,.73,1.19),vec3(1.6,.74,.34),sunset*f);
-        sky+=gold*sunset*(.45*f+.042/(.064+sunD*sunD*3.));
+        vec3 sky=scatteredLight(uv,f,sunD);
         sky+=mix(vec3(1.,.66,.35),gold,sunset)*(.012/(.00012+sunD*sunD));
         sky+=vec3(5.,3.,1.)*(1.-smoothstep(.013,.021,sunD));
-        vec3 night=vec3(.003,.01,.034)+vec3(.022,.038,.08)*f+sky*.017;
+        vec3 night=vec3(.002,.012,.046)+vec3(.015,.05,.102)*f+sky*.017;
         float md=length(d-moon);
-        night+=vec3(.67,.81,1.)*(.0011/(.0022+md*md)+3.9*(1.-smoothstep(.022,.023,md)));
+        night+=vec3(.40,.70,1.)*(.0011/(.0022+md*md)+3.9*(1.-smoothstep(.022,.023,md)));
         vec2 cell=uv*vec2(1600.,540.);
         night+=step(.991,hash(floor(cell)))*(1.-smoothstep(.05,.39,length(fract(cell)-.5)))*.86;
         gl_FragColor=vec4(mix(night,sky,daylight),1.);
@@ -143,7 +155,7 @@ export async function sky(renderer, compact) {
   sun.layers.enable(1)
   hemi.layers.enable(1)
   scene.add(dome, sun, hemi)
-  mountains(sunset)
+  mountains(skyMat.uniforms)
   scene.fog = new T.FogExp2(0xffffff, 0.005)
   sun.castShadow = true
   sun.shadow.mapSize.setScalar(compact ? 1536 : 2048)

@@ -91,7 +91,7 @@ function pond(compact) {
     // remains paired with its texture, including when the camera rests.
     if (
       lastDetail === detail &&
-      abs(lastOutdoorLights - outdoorLights.value) < 0.1 &&
+      lastOutdoorLights === outdoorLights.value &&
       projection.equals(c.projectionMatrix) &&
       abs(lastLight - solarHour.value) < 0.12 &&
       lastEye.distanceToSquared(c.position) < 0.36 &&

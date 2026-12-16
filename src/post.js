@@ -130,7 +130,9 @@ export function compositor(renderer, scene, camera) {
           c*=exp(-ao*4.6/float(count));
         }
         vec3 haze=vec3(0.);
-        if(effects>0&&aperture.z==0.)for(int j=0;j<4;j++){
+        // The sky and ridges already carry a smooth lunar halo. Restrict
+        // the sparse glow samples to nearby lamps to keep the skyline clean.
+        if(effects>0&&aperture.z==0.&&dot(p,p)<2500.)for(int j=0;j<4;j++){
           vec3 s=texture2D(screen,st+dir*(float(j)+1.)*.0075/lens).rgb;
           haze+=min(vec3(4.),max(vec3(0.),s-vec3(.74)));
           dir=mat2(-.73737,-.67549,.67549,-.73737)*dir;

@@ -2,6 +2,23 @@ import * as T from 'three'
 import { scene, rand, time, outdoorLights } from './build.js'
 import { daylight } from './garden.js'
 
+// Daylight scattered by the air in front of a ridge has the same hue as
+// the surrounding sky. The sun, moon and stars belong to the sky alone.
+export const atmosphere = `
+  uniform vec3 direction,moon;
+  uniform float daylight,sunset;
+  uniform sampler2D photo,blue;
+  const vec3 gold=vec3(1.,.355,.062);
+  vec2 skyUV(vec3 d){
+    return vec2(atan(d.x,-d.z)*.15915+.685,clamp(asin(d.y)*.61733+.03,.03,.998));
+  }
+  vec3 scatteredLight(vec2 uv,float horizon,float sunD){
+    vec3 sky=mix(texture2D(photo,uv).rgb,texture2D(blue,uv).rgb,smoothstep(.0,.51,sunset));
+    sky*=mix(vec3(.39,.73,1.19),vec3(1.6,.74,.34),sunset*horizon);
+    return sky+gold*sunset*(.45*horizon+.042/(.064+sunD*sunD*3.));
+  }
+`
+
 export function pollen() {
   const p = []
   for (let i = 0; i < 630; i++) p.push(rand(-13, 13), rand(0.25, 7.7), rand(-17, 17))

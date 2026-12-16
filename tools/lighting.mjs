@@ -18,12 +18,14 @@ import { gate } from '../src/descent-plan.js'
 import { light, outdoorLevel } from '../src/light.js'
 
 // Match the displayed minute during playback, slider jumps and midnight wrap.
+const firstMinute = 17.5
 const lastMinute = 22 + 59 / 60
-assert.equal(outdoorLevel(lastMinute), 1)
-assert.equal(outdoorLevel(23 - 0.4 / 60), 0)
-for (const hour of [23, 23.9, 24, 0, 5.99, 6]) assert.equal(outdoorLevel(hour), 0)
-assert.equal(outdoorLevel(6.5), 0.5)
-for (const hour of [7, 12, 21]) assert.equal(outdoorLevel(hour), 1)
+for (const hour of [0, 6, 6.5, 7, 12, 17 + 29 / 60, 23, 23.9, 24]) assert.equal(outdoorLevel(hour), 0)
+for (const hour of [firstMinute, 18, 21, lastMinute]) assert.equal(outdoorLevel(hour), 1)
+for (const boundary of [firstMinute, 23]) {
+  assert.equal(outdoorLevel(boundary - 0.4 / 60), outdoorLevel(boundary))
+  assert.notEqual(outdoorLevel(boundary - 0.6 / 60), outdoorLevel(boundary))
+}
 
 scene.fog = new FogExp2()
 const fixtures = ['lit', 'glass']
@@ -77,9 +79,10 @@ for (const level of [0, 1, 2, 0]) {
   assert.ok(cellar.getX(0) < 0 && cellar.getX(0) === cellar.getY(0))
 }
 const renderer = { shadowMap: {} }
-for (const hour of [lastMinute, 23, 0, 4, 21, 23, lastMinute]) {
+for (const hour of [12, 17 + 29 / 60, firstMinute, lastMinute, 23, 0, 4, 21, 23, lastMinute, 6, 18, 14]) {
   light(hour, renderer, 0)
   assert.equal(outdoorLights.value, outdoorLevel(hour))
+  assert.equal(outdoorFixtures.lit.color.equals(mats.lit.color), !!outdoorLights.value)
   for (const name of fixtures) {
     assert.ok(mats[name].emissiveIntensity > 0)
     assert.equal(outdoorFixtures[name].emissiveIntensity, mats[name].emissiveIntensity * outdoorLights.value)
