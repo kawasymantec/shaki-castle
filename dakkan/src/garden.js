@@ -1,0 +1,252 @@
+import { halfWidth, halfLength, lawn, insetAt, pool, lights, trees, mouth } from './court-plan.js'
+import { localPoint } from './approach-plan.js'
+import { stoneStep, wornCourse } from './masonry.js'
+import { balustrade } from './balustrade.js'
+import * as T from 'three'
+import { Reflector } from 'three/addons/objects/Reflector.js'
+import {
+  PI,
+  abs,
+  addLamp,
+  at,
+  outdoorLights,
+  grid,
+  box,
+  post,
+  floor,
+  scene,
+  time,
+  mats,
+  detail,
+} from './build.js'
+import { streetLight } from './court.js'
+const signs = [-1, 1]
+export const daylight = { value: 1 },
+  solarHour = { value: 0 }
+
+function pond(compact) {
+  const res = compact ? 384 : 512
+  const water = new Reflector(new T.PlaneGeometry(2 * pool.rx - 0.5, 2 * pool.rz - 0.5), {
+    textureWidth: res,
+    textureHeight: res * 0.75,
+    clipBias: 0.001,
+    multisample: 0,
+  })
+  water.camera.layers.enable(1)
+  water.camera.layers.enable(4)
+  // Batches outside the main view can still appear in the reflection.
+  water.camera.layers.enable(5)
+  water.camera.layers.enable(6)
+  const m = water.material
+  Object.assign(m.uniforms, { clock: time, daylight, noiseTexture: { value: mats.pave.normalMap } })
+  m.vertexShader =
+    `varying vec3 pos;\n` +
+    m.vertexShader.replace('vUv =', 'pos=(modelMatrix * vec4(position,1.)).xyz; vUv =')
+  m.fragmentShader = `
+    varying vec4 vUv;
+    varying vec3 pos;
+    uniform sampler2D tDiffuse,noiseTexture;
+    uniform float clock,daylight;
+    void main(){
+      vec2 st=pos.xz*vec2(.19,.28);
+      vec2 n=texture2D(noiseTexture,st+clock*vec2(.014,.024)).rg+
+             texture2D(noiseTexture,st.yx*.62+clock*vec2(.018,-.021)).gr-1.;
+      vec2 uv=vUv.xy/vUv.w+n*vec2(.005,.029);
+      uv.y+=sin(st.y*110.+st.x*5.+clock*2.)*.001;
+      vec3 reflection=texture2D(tDiffuse,uv).rgb;
+      float f=pow(1.-max(0.,normalize(cameraPosition-pos).y),3.);
+      vec3 base=vec3(.012,.074,.069)*(.13+daylight);
+      gl_FragColor=vec4(base*.48+reflection*vec3(.69,.86,.89)*(.48+.65*f),1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+  water.rotation.x = -PI / 2
+  water.position.set(0, 0.064, pool.z)
+  scene.add(water)
+  // The reflection is projected in world space. A small turn can reuse the
+  // last image while the two ripple textures continue to move independently.
+  const reflect = water.onBeforeRender
+  const projection = new T.Matrix4()
+  const lastEye = new T.Vector3(),
+    lastRotation = new T.Quaternion()
+  const vp = new T.Matrix4(),
+    frustum = new T.Frustum()
+  const bounds = new T.Box3(
+    new T.Vector3(-pool.rx, 0, pool.z - pool.rz),
+    new T.Vector3(pool.rx, 0.11, pool.z + pool.rz),
+  )
+  let lastLight = -1,
+    lastOutdoorLights = -1,
+    lastDetail = -1
+  water.onBeforeRender = function (r, s, c) {
+    if (
+      c.position.y <= this.position.y ||
+      c.position.z < -22 ||
+      localPoint(c.position.x, c.position.z)[1] > 22
+    )
+      return
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse))
+    if (!frustum.intersectsBox(bounds)) return
+    // Invalidate by view and light change only. The previous projection
+    // remains paired with its texture, including when the camera rests.
+    if (
+      lastDetail === detail &&
+      lastOutdoorLights === outdoorLights.value &&
+      projection.equals(c.projectionMatrix) &&
+      abs(lastLight - solarHour.value) < 0.12 &&
+      lastEye.distanceToSquared(c.position) < 0.36 &&
+      lastRotation.angleTo(c.quaternion) < 0.18
+    )
+      return
+    projection.copy(c.projectionMatrix)
+    lastEye.copy(c.position)
+    lastRotation.copy(c.quaternion)
+    lastLight = solarHour.value
+    lastOutdoorLights = outdoorLights.value
+    lastDetail = detail
+    reflect.call(this, r, s, c)
+  }
+  return water
+}
+function terrace() {
+  const { rx, rz, deckX, deckZ, bridge, rise, run } = pool
+  // The pool floor is below the paving. Expose the inner stone steps when
+  // dry and keep the same geometry when reflective water is enabled.
+  floor('flag', 0, -0.78, 0, 2 * rx, 2 * rz, 0.69, 0.42, 0.01)
+  box('blocks', 0, -0.26, 0, 2 * deckX - 0.66, 1.07, 2 * deckZ - 0.66, 0.46)
+  box('rock', 0, rise - 0.115, 0, 2 * deckX, 0.21, 2 * deckZ)
+  floor('flag', 0, rise, 0, 2 * deckX, 2 * deckZ, 1.21, 0.38, 0.016)
+  for (let i = 0; i < 4; i++) {
+    const d = i % 2 ? deckX : deckZ,
+      w = i % 2 ? deckZ : deckX
+    const edge = i % 2 ? rx : rz,
+      side = i % 2 ? rz : rx
+    at(0, 0, 0, (i * PI) / 2, () => {
+      for (let j = 0; j < 4; j++) {
+        const inset = j * 0.31,
+          top = 0.145 - j * 0.235
+        // Carry the backing only up to the underside of the stone cap.
+        const bodyTop = top - 0.044
+        box(
+          'blocks',
+          0.155,
+          (bodyTop - 0.8) / 2,
+          edge - inset - 0.155,
+          2 * (side - inset) - 0.31,
+          bodyTop + 0.8,
+          0.31,
+          1.01 - j * 0.091,
+        )
+        // Each run includes the corner to its right to avoid coplanar faces.
+        const cap = j === 0 ? wornCourse : box
+        cap(
+          'rock',
+          0.155,
+          top - 0.017,
+          edge - inset - 0.155,
+          2 * (side - inset) - 0.31,
+          0.054,
+          0.31,
+          1.15 - j * 0.112,
+        )
+      }
+      // Narrow strips of ground between the coping and the cobbled walk.
+      const gap = bridge + 0.12
+      for (const s of signs) {
+        const strip = side + (s > 0 ? 0.49 : 0) - gap
+        const mid = s * (gap + strip / 2)
+        floor('grass', mid, 0.024, edge + 0.196, strip, 0.39, 0.39, 0.24)
+        wornCourse('stone', mid, 0.046, edge + 0.438, strip, 0.098, 0.11, 1.04)
+      }
+      // Recessed footlights leave the stone railing unobstructed in daylight.
+      const ledge = w - 0.54
+      box('iron', ledge, 0.162, d - 0.26, 0.28, 0.121, 0.18)
+      box('lit', ledge, 0.15, d - 0.164, 0.235, 0.071, 0.015)
+      addLamp(ledge, 0.22, d + 0.12, 0.86)
+      const length = w - bridge - 0.24
+      for (const s of signs) at(s * (bridge + 0.12 + length / 2), 0, d - 0.12, 0, () => balustrade(length, s))
+      const len = edge - d + 0.04
+      box('rock', 0, rise - 0.111, d + len * 0.5, 2 * bridge, 0.2, len, 0.98, 0.47)
+      floor('flag', 0, rise, d + len * 0.5, 2 * bridge, len, 1.19, 0.37, 0.012)
+      for (let j = 0; j < 2; j++) {
+        const h = (rise * (2 - j)) / 3
+        stoneStep(0, h, edge + 0.04 + ((j + 0.5) * run) / 3, 2 * bridge + 0.15, run / 3, h, 1.19)
+      }
+    })
+  }
+}
+
+function grassBed(s) {
+  const { inner, outer, north, south, bevel } = lawn
+  // A short diagonal at the rear keeps the approach to the stone stairs open.
+  for (const [a, b] of [
+    [north, north + bevel],
+    [north + bevel, south],
+  ]) {
+    grid(
+      'grass',
+      12,
+      Math.ceil((b - a) * 2),
+      (u, v) => {
+        const z = b - (b - a) * v,
+          k = insetAt(z)
+        const x = (u - 0.5) * (outer - inner - 2 * k) + (s * (outer + inner)) / 2
+        return [x, 0.091, z, x, -z, 0, 1, 0]
+      },
+      0.94,
+    )
+  }
+  const corners = [
+    [inner, south],
+    [outer, south],
+    [outer, north + bevel],
+    [outer - bevel, north],
+    [inner + bevel, north],
+    [inner, north + bevel],
+  ]
+  for (const [i, [x, z]] of corners.entries()) {
+    const [u, v] = corners[(i + 1) % corners.length]
+    const length = Math.hypot(u - x, v - z)
+    at((s * (u + x)) / 2, 0, (v + z) / 2, Math.atan2(z - v, s * (u - x)), () => {
+      wornCourse('stone', 0, 0.058, 0, length + 0.035, 0.143, 0.135, 0.96)
+      for (const y of [0.154, 0.22]) box('wood', 0, y, 0, length, 0.032, 0.027, 0.8)
+      const count = Math.ceil(length / 0.85)
+      for (let k = 0; k < count; k++) post('wood', length * (k / count - 0.5), 0.09, 0, 0.026, 0.19, 0.018, 5)
+    })
+  }
+}
+export function ground(compact) {
+  const { rx, rz, z } = pool
+  for (const s of signs) {
+    floor(
+      'pave',
+      (s * (halfWidth + rx)) / 2,
+      0,
+      0,
+      halfWidth - rx + 0.024,
+      halfLength * 2 + 0.04,
+      1.14,
+      0.19,
+      0.041,
+    )
+    const end = z + s * rz
+    floor('pave', 0, 0, (s * halfLength + end) / 2, 2 * rx, halfLength - s * end + 0.042, 1.14, 0.19, 0.041)
+    grassBed(s)
+    for (const [x, z] of lights) streetLight(s * x, 0, z)
+    // Shallow stone steps in front of the ground-floor arcades.
+    box('blocks', 0, 0.079, s * (halfLength - 0.52), halfWidth * 2, 0.165, 0.29)
+    const endZ = s < 0 ? mouth.north : halfLength - 0.665
+    const startZ = -halfLength + 0.665
+    box('blocks', s * (halfWidth - 0.52), 0.079, (endZ + startZ) / 2, 0.29, 0.165, endZ - startZ)
+  }
+  for (const [x, z] of trees) {
+    post('blocks', x, 0, z, 0.674, 0.13, 0.681, 12)
+    post('grass', x, 0.13, z, 0.556, 0.01, 0.561, 12, 0.61)
+  }
+  at(0, 0, z, 0, terrace)
+  let water
+  return (filled) => {
+    if (filled && !water) water = pond(compact)
+    if (water) water.visible = filled
+  }
+}

@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "offline": "vite build --mode offline && node tools/offline.mjs",
-    "pages": "npm test && vite build --outDir docs"
+    "pages": "npm test && npm --prefix dakkan test && vite build --outDir docs && npm --prefix dakkan run build -- --outDir ../docs/dakkan"
   },
   "keywords": [],
   "author": "",

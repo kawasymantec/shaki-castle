@@ -2,6 +2,8 @@
 
 『VIVANT』に登場するシャキ城をイメージした、個人制作の非公式ウォークスルーです。Three.js と WebGL 2 を使用しています。TBS の映像、俳優の姿や音声、番組ロゴは使用していません。
 
+ゲーム版の[『奪還作戦』を遊ぶ](https://kawasymantec.github.io/shaki-castle/dakkan/)　·　[ゲームの操作方法と編集用ソース](./dakkan/)
+
 [城門前から歩く](https://kawasymantec.github.io/shaki-castle/)　·　[村から地下牢まで自動で歩く](https://kawasymantec.github.io/shaki-castle/#tour)　·　[西回廊の手前から自動で歩く](https://kawasymantec.github.io/shaki-castle/#west-tour)　·　[全体図を開く](https://kawasymantec.github.io/shaki-castle/#route-map)　·　[経路図だけを見る（SVG）](https://kawasymantec.github.io/shaki-castle/route.svg)
 
 [両開き扉から自動で歩く](https://kawasymantec.github.io/shaki-castle/#descent)　·　[地下道の見取り図](https://kawasymantec.github.io/shaki-castle/#descent-map)　·　[柱廊](https://kawasymantec.github.io/shaki-castle/#colonnade)　·　[階段の分岐](https://kawasymantec.github.io/shaki-castle/#fork)　·　[踊り場](https://kawasymantec.github.io/shaki-castle/#landing)
@@ -195,7 +197,9 @@ npm run offline
 
 ## GitHub Pages への反映
 
-編集用のコードは `src/`、素材は `public/`、配信用にビルドしたファイルは `docs/` にあります。変更後は `npm run pages` でテストと再ビルドを行い、更新したソースと `docs/` を一緒にコミットします。
+散策版のコードは `src/`、素材は `public/`、配信用ファイルは `docs/` にあります。『奪還作戦』のコードと素材は `dakkan/` にまとめ、`docs/dakkan/` に配信します。
+
+リポジトリのルートで `npm run pages` を実行すると、両方のテストに続いて散策版とゲーム版を順にビルドします。変更したソースと `docs/` を一緒にコミットします。
 
 GitHub の **Settings → Pages** で **Deploy from a branch** を選び、公開元を `main` の `/docs` に設定します。
 
