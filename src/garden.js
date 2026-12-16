@@ -1,27 +1,10 @@
 import { halfWidth, halfLength, lawn, insetAt, pool, lights, trees, mouth } from './court-plan.js'
 import { localPoint } from './approach-plan.js'
-import { stoneStep } from './masonry.js'
+import { stoneStep, wornCourse } from './masonry.js'
+import { balustrade } from './balustrade.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import {
-  PI,
-  TAU,
-  abs,
-  sin,
-  cos,
-  lamps,
-  at,
-  world,
-  grid,
-  box,
-  post,
-  floor,
-  scene,
-  surface,
-  time,
-  mats,
-  detail,
-} from './build.js'
+import { PI, abs, lamps, at, world, grid, box, post, floor, scene, time, mats, detail } from './build.js'
 import { streetLight } from './court.js'
 const signs = [-1, 1]
 export const daylight = { value: 1 },
@@ -108,53 +91,6 @@ function pond(compact) {
   }
   return water
 }
-function fretwork() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 256
-  const ctx = c.getContext('2d')
-  ctx.fillStyle = '#d6c9ae'
-  ctx.fillRect(0, 0, 256, 256)
-  ctx.globalCompositeOperation = 'destination-out'
-  for (let i = 0; i < 8; i++) {
-    ctx.save()
-    ctx.translate(128, 128)
-    ctx.rotate((i * PI) / 4)
-    ctx.beginPath()
-    ctx.moveTo(-1, 29)
-    ctx.lineTo(-23, 67)
-    ctx.lineTo(0, 104)
-    ctx.lineTo(23, 67)
-    ctx.fill()
-    ctx.restore()
-  }
-  for (let x of [0, 256])
-    for (let y of [0, 256]) {
-      ctx.beginPath()
-      ctx.arc(x, y, 49, 0, TAU)
-      ctx.fill()
-    }
-  ctx.beginPath()
-  ctx.arc(128, 128, 13, 0, TAU)
-  ctx.fill()
-  const map = new T.CanvasTexture(c)
-  map.colorSpace = T.SRGBColorSpace
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  surface('carving', 1, { map, alphaTest: 0.45, side: T.DoubleSide })
-}
-// The pierced stone railing stops on both sides of each of the four bridges.
-function balustrade(length) {
-  const n = 3
-  for (let i = 0; i <= n; i++) {
-    const x = length * (i / n - 0.5)
-    box('rock', x, 0.81, 0, 0.144, 0.75, 0.154)
-    box('stone', x, 1.18, 0, 0.163, 0.064, 0.18)
-    post('stone', x, 1.21, 0, 0.082, 0.1, 0.044, 8)
-  }
-  for (const y of [0.538, 1.111]) box('rock', 0, y, 0, length, 0.11, 0.155)
-  for (const s of signs)
-    grid('carving', 1, 1, (u, v) => [(u - 0.5) * length, 0.583 + v * 0.478, s * 0.04, u * 6, v, 0, 0, 1])
-}
-
 function terrace() {
   const { rx, rz, deckX, deckZ, bridge, rise, run } = pool
   // The pool floor is below the paving. Expose the inner stone steps when
@@ -185,7 +121,8 @@ function terrace() {
           1.01 - j * 0.091,
         )
         // Each run includes the corner to its right to avoid coplanar faces.
-        box(
+        const cap = j === 0 ? wornCourse : box
+        cap(
           'rock',
           0.155,
           top - 0.017,
@@ -202,15 +139,15 @@ function terrace() {
         const strip = side + (s > 0 ? 0.49 : 0) - gap
         const mid = s * (gap + strip / 2)
         floor('grass', mid, 0.024, edge + 0.196, strip, 0.39, 0.39, 0.24)
-        box('stone', mid, 0.046, edge + 0.438, strip, 0.098, 0.11, 1.04)
+        wornCourse('stone', mid, 0.046, edge + 0.438, strip, 0.098, 0.11, 1.04)
       }
       // Recessed footlights leave the stone railing unobstructed in daylight.
       const ledge = w - 0.54
       box('iron', ledge, 0.162, d - 0.26, 0.28, 0.121, 0.18)
       box('lit', ledge, 0.15, d - 0.164, 0.235, 0.071, 0.015)
       lamps.push([...world(ledge, 0.22, d + 0.12), 0.86])
-      const length = w - bridge - 0.22
-      for (const s of signs) at(s * (bridge + 0.12 + length / 2), 0, d - 0.12, 0, () => balustrade(length))
+      const length = w - bridge - 0.24
+      for (const s of signs) at(s * (bridge + 0.12 + length / 2), 0, d - 0.12, 0, () => balustrade(length, s))
       const len = edge - d + 0.04
       box('rock', 0, rise - 0.111, d + len * 0.5, 2 * bridge, 0.2, len, 0.98, 0.47)
       floor('flag', 0, rise, d + len * 0.5, 2 * bridge, len, 1.19, 0.37, 0.012)
@@ -254,7 +191,7 @@ function grassBed(s) {
     const [u, v] = corners[(i + 1) % corners.length]
     const length = Math.hypot(u - x, v - z)
     at((s * (u + x)) / 2, 0, (v + z) / 2, Math.atan2(z - v, s * (u - x)), () => {
-      box('stone', 0, 0.058, 0, length + 0.035, 0.143, 0.135, 0.88)
+      wornCourse('stone', 0, 0.058, 0, length + 0.035, 0.143, 0.135, 0.96)
       for (const y of [0.154, 0.22]) box('wood', 0, y, 0, length, 0.032, 0.027, 0.8)
       const count = Math.ceil(length / 0.85)
       for (let k = 0; k < count; k++) post('wood', length * (k / count - 0.5), 0.09, 0, 0.026, 0.19, 0.018, 5)
@@ -262,7 +199,6 @@ function grassBed(s) {
   }
 }
 export function ground(compact) {
-  fretwork()
   const { rx, rz, z } = pool
   for (const s of signs) {
     floor(

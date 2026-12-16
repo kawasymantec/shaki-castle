@@ -194,6 +194,15 @@ export const descentViews = [
 // Link directly to courtyard details without adding pins to the floor plan.
 export const courtDetails = [
   {
+    id: 'railing',
+    title: '水盤の石の透かし彫り',
+    level: 1,
+    x: -0.471,
+    z: pool.z - pool.deckZ - 1.686,
+    yaw: -2.501,
+    pitch: -0.464,
+  },
+  {
     id: 'trees',
     title: '北回廊から見た中庭の木',
     level: 1,

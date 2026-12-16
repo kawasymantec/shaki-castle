@@ -139,8 +139,20 @@ for (const level of [0, 1, 2]) {
       assert.equal(new Set(hits.map((hit) => hit.object.name)).size, 1, 'Overlapping gate paving')
     }
   }
+  for (let i = 0; i < forecourt.count; i++) {
+    const y = low - i * forecourt.rise
+    for (const u of [-2.46, -1.1, 0, 0.48, 1.8, 2.44]) {
+      const [x, z] = worldPoint(u, forecourt.top + (i + 0.5) * forecourt.tread)
+      probe.ray.origin.set(x, y + 0.075, z)
+      const hit = probe.intersectObjects(stones)[0]
+      assert.ok(
+        hit?.object.name === 'rock' && Math.abs(hit.point.y - y) < 0.027,
+        'Broken entrance tread ' + i,
+      )
+    }
+  }
 }
-console.log('Continuous paving across the gate at all three detail levels.')
+console.log('Continuous paving across the gate and all entrance treads at all three detail levels.')
 
 const tread = (flight.foot - flight.top) / flight.steps
 for (const level of [0, 1, 2]) {

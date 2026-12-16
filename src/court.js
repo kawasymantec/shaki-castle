@@ -1,7 +1,19 @@
-import { wings, flight, gallery, supports, passages, entryBay, mouth, halfWidth, low } from './court-plan.js'
+import {
+  wings,
+  flight,
+  gallery,
+  supports,
+  passages,
+  entryBay,
+  mouth,
+  halfWidth,
+  low,
+  high,
+  step,
+} from './court-plan.js'
 import { entry as cellarEntry } from './descent-plan.js'
 import { corner } from './approach-plan.js'
-import { pierShaft, stoneStep } from './masonry.js'
+import { grain, pierShaft, stoneStep, wornCourse } from './masonry.js'
 import { watchBay, room } from './watch-plan.js'
 import {
   PI,
@@ -23,9 +35,7 @@ import {
   floor,
   pavingPoint,
 } from './build.js'
-export { low }
-export const step = 3.46,
-  high = low + step
+export { low, high, step }
 const top = high + step
 const side = [-1, 1]
 
@@ -87,33 +97,64 @@ export function arch(
 ) {
   const count = r > 1.52 ? 20 : 14,
     a0 = rand(0, 5)
+  // Use the same cut on the underside, facing and border. The far
+  // facing runs in the opposite direction. Keep both spring points fixed.
+  const masonry = ring && bricks !== 'iron'
+  const loss = (u, side) =>
+    !masonry || u === 0 || u === 1 || (!both && side < 0)
+      ? 0
+      : grain(41 * a0 + Math.round(u * count) + side * 103) ** 8
+  const chipDepth = Math.min(0.058, ring * 0.38)
   for (let j of both ? side : [1]) {
     grid(
       material,
       count,
       3,
       (u, v) => {
-        let a = PI * (u - 0.5),
-          x = j * sin(a) * r,
-          h = spring + rise * cos(a),
+        const chip = (1 - v) * chipDepth * loss(u, j)
+        const a = PI * (u - 0.5),
+          x = j * sin(a) * (r + chip),
+          h = spring + (rise + chip) * cos(a),
           y = h + (height - h) * v
         return [x, y, (j * depth) / 2, (x + a0) * courses, y * courses, 0, 0, j, 1 - 0.22 * v ** 4]
       },
       tone,
     )
-    if (ring)
+    if (ring) {
       grid(
         bricks,
         count,
-        1,
+        masonry ? 2 : 1,
         (u, v) => {
-          const a = PI * (u - 0.5),
-            x = sin(a) * (r + ring * v),
-            y = spring + (rise + ring * v) * cos(a)
-          return [j * x, y, j * (depth / 2 + 0.016), v * ring * 1.1, r * PI * u * 1.36 * courses, 0, 0, j]
+          const a = PI * (u - 0.5)
+          const k = 41 * a0 + u * count + j * 103
+          const chip = loss(u, j)
+          const edge = v === 0 && masonry
+          const offset = edge
+            ? chipDepth * chip
+            : v === 0.5
+              ? Math.min(0.023, ring * 0.18) + ring * 0.57 * chip
+              : v * ring * (masonry ? 0.89 + 0.15 * grain(k + 33) : 1)
+          const x = sin(a) * (r + offset)
+          const y = spring + (rise + offset) * cos(a)
+          const z = depth / 2 + (edge ? 0.003 : masonry ? 0.016 + 0.014 * grain(k - 44) : 0.016)
+          const bevel = edge ? -0.8 : v === 0.5 ? -0.12 : 0
+          const light = edge ? 0.85 - chip * 0.58 : 1 - chip * 0.47
+          return [
+            j * x,
+            y,
+            j * z,
+            offset * 1.1,
+            r * PI * u * 1.36 * courses + a0,
+            j * sin(a) * bevel,
+            cos(a) * bevel,
+            edge ? j * 0.6 : j,
+            light,
+          ]
         },
         tone.isColor ? tone.clone().multiplyScalar(1.14) : 1.14 * tone,
       )
+    }
   }
   grid(
     'brick',
@@ -121,15 +162,17 @@ export function arch(
     Math.ceil(depth / 0.85),
     (u, v) => {
       const a = (u - 0.5) * PI
+      const cut = v === 1 ? loss(u, 1) : v === 0 ? loss(1 - u, -1) : 0
       return [
-        sin(a) * r,
-        spring + rise * cos(a),
+        sin(a) * (r + cut * chipDepth),
+        spring + (rise + cut * chipDepth) * cos(a),
         depth * (v - 0.5),
         PI * r * u * courses + a0,
         v * depth * courses,
         -sin(a),
         -cos(a),
         0,
+        1 - cut * 0.35,
       ]
     },
     tone.isColor ? tone.clone().multiplyScalar(0.7) : 0.7 * tone,
@@ -140,7 +183,8 @@ function door(x, y, z, w = 1.3, h = 2.55) {
   at(x, y, z, 0, () => {
     const r = w / 2
     box('shade', 0, h / 2, 0, w + 0.13, h + 0.06, 0.02)
-    box('door', 0, h * 0.5, 0.045, w, h, 0.076, 0.82)
+    // The jamb, head and threshold cover the sides of this fixed leaf.
+    face('door', 0, h * 0.5, 0.083, w, h, 1.24, 4, 6)
     for (let j of side) {
       box('wood', j * (r + 0.045), h * 0.5, 0.1, 0.105, h + 0.08, 0.16)
       box('wood', j * r * 0.5, 0.2, 0.102, r - 0.02, 0.13, 0.04)
@@ -150,9 +194,9 @@ function door(x, y, z, w = 1.3, h = 2.55) {
       }
       box('gold', j * 0.092, 1.04, 0.156, 0.068, 0.12, 0.074)
     }
-    box('wood', 0, h, 0.09, w + 0.18, 0.116, 0.14)
+    wornCourse('wood', 0, h, 0.09, w + 0.18, 0.116, 0.14)
     box('wood', 0, h * 0.5, 0.09, 0.044, h, 0.06, 0.65)
-    box('blocks', 0, 0.04, 0.16, w + 0.26, 0.08, 0.37)
+    wornCourse('blocks', 0, 0.04, 0.16, w + 0.26, 0.08, 0.37, 1.27)
   })
 }
 function windowAt(x, y, z) {
@@ -161,12 +205,12 @@ function windowAt(x, y, z) {
     face('glass', 0, 0, 0.08, 0.74, 1.08)
     for (let i = -2; i <= 2; i++) box('iron', i * 0.136, 0, 0.108, 0.026, 1.07, 0.035)
     for (let k of [-0.36, 0, 0.36]) box('iron', 0, k, 0.108, 0.76, 0.027, 0.034)
-    box('stone', 0, -0.633, 0.08, 0.97, 0.096, 0.27, 0.78)
+    wornCourse('stone', 0, -0.633, 0.08, 0.97, 0.096, 0.27, 0.91)
   })
 }
 export function rail(span = 4, tint = 1, scale = 1) {
   box('wood', 0, 0.078, 0, span - 0.54, 0.125, 0.18, 0.71 * tint)
-  box('wood', 0, 1.026 * scale, 0, span - 0.5, 0.095, 0.17, tint)
+  wornCourse('wood', 0, 1.026 * scale, 0, span - 0.5, 0.095, 0.17, tint)
   box('wood', 0, 0.959 * scale, 0, span - 0.5, 0.046, 0.105, 0.71 * tint)
   const count = Math.max(3, Math.round((span - 0.96) / 0.216))
   for (let i = 0; i <= count; i++) {
@@ -343,7 +387,7 @@ function makeGallery(wing) {
       const shade = (0.78 + light * 0.86) * (1.28 - 0.39 * v) * (0.56 + 0.44 * contact)
       return pavingPoint('tile', x, f - 0.002 * track * edge, z, 0.013 * edge, shade)
     })
-    box('wood', gap / 2, f - 0.04, 0.421, run, 0.085, 0.09, 0.78)
+    box('wood', gap / 2, f - 0.04, 0.421, run, 0.085, 0.09, 0.93, 0.62)
     if (wing.x === 0) {
       // Corner connections between the long and short wings.
       for (let s of side) {
@@ -388,6 +432,8 @@ function makeGallery(wing) {
 function stairParapet(run, steps) {
   const sideWidth = 0.1175
   const rise = 0.387
+  const [X, , Z] = world(0, 0, 0)
+  const seed = X * 3.1 + Z * 2.9
   const lip = [
     [-0.13, -0.004, -1, 0],
     [-0.13, 0.045, -0.98, 0.2],
@@ -424,21 +470,24 @@ function stairParapet(run, steps) {
     steps,
     (u, v) => {
       const [x, h, nx, ny] = lip[Math.round(5 * u)]
-      const wear = sin(31 * v + 4 * u) * sin(PI * v)
+      const wear = (grain(seed + v * steps * 3 + u) - 0.5) * sin(PI * v)
+      const knock = grain(seed + Math.round(v * steps) + (x > 0 ? 42 : 0)) ** 9 * sin(PI * v)
+      const chipped = h > 0 && h < 0.06 ? knock : 0
       const z = run * (1 - v)
       return [
-        x,
-        rise + h + high * v + wear * 0.004,
+        x - Math.sign(x) * chipped * 0.017,
+        rise + h + high * v + wear * 0.012 - chipped * 0.038,
         z,
         0.38 * u,
         -z,
         nx,
         ny,
         (ny * high) / run,
-        1 + wear * 0.18,
+        1 + wear * 0.33 - 0.47 * chipped,
       ]
     },
     '#c2c8a4',
+    { preserveProfile: true },
   )
 }
 

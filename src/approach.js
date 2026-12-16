@@ -1,5 +1,6 @@
 import { PI, TAU, sin, cos, sqrt, rand, box, face, post, at, grid, floor } from './build.js'
 import { low, arch, lamp } from './court.js'
+import { grain, stoneStep, wornCourse } from './masonry.js'
 import { clump, tree, pot } from './plants.js'
 import { hanging } from './crafts.js'
 import { wicket, forecourt, street, outsideY, squareHeight, stepEnd, well } from './approach-plan.js'
@@ -105,7 +106,7 @@ function gateFront() {
   for (const s of signs) {
     box('rubble', s * 3.88, 3.8, 29.86, 3.36, 6.91, 0.268, 1.42, 0.63)
     box('blocks', s * 2.35, 1.698, 30.046, 0.34, 2.687, 0.257, 1.11, 0.5)
-    for (const y of [0.51, 2.98, 3.116]) box('rock', s * 2.35, y, 30.095, 0.47, 0.15, 0.37, 1.16)
+    for (const y of [0.51, 2.98, 3.116]) wornCourse('rock', s * 2.35, y, 30.095, 0.47, 0.15, 0.37, 1.16)
     box('rubble', s * 5.28, 3.76, 25.98, 0.53, 7, 7.75, 1.29, 0.82)
     // The two flanks recede from this chamfer at 45 degrees. They are
     // parallel to the actual arcades on the other side, including the roof.
@@ -155,15 +156,29 @@ function gateFront() {
   // Individual wedge stones and the recessed saw-tooth band above the arch.
   for (let i = 0; i < 35; i++) {
     const angle = (u) => PI * ((i + 0.02 + 0.96 * u) / 35 - 0.5)
+    const loss = grain(i + 48) ** 6
     const course = (r, thickness, z, tone) =>
       grid(
         'rock',
+        4,
         2,
-        1,
         (u, v) => {
-          const a = angle(u),
-            R = r + v * thickness
-          return [R * sin(a), 3.067 + (R - 0.046) * cos(a), z, 0.21 * u, v * thickness, 0, 0, 1]
+          const a = angle(u)
+          const atJoint = u === 0 || u === 1
+          const chip = loss * (1 - v) * Math.max(0, 1 - 2 * Math.abs(u - 0.25))
+          const R = r + v * thickness + chip * 0.055
+          const recess = (atJoint ? 0.011 : 0) + chip * 0.042
+          return [
+            R * sin(a),
+            3.067 + (R - 0.046) * cos(a),
+            z - recess,
+            i * 0.234 + 0.21 * u,
+            v * thickness,
+            atJoint ? (u - 0.5) * 0.55 : 0,
+            -chip * 0.6,
+            1,
+            atJoint ? 0.56 : 1 - chip * 0.5,
+          ]
         },
         tone,
       )
@@ -175,7 +190,7 @@ function gateFront() {
       1,
       (u, v) => {
         const a = angle(u),
-          R = 2.14 - (1 - v) * (1 - Math.abs(2 * u - 1)) * 0.133
+          R = 2.14 - (1 - v) * (1 - Math.abs(2 * u - 1)) * (0.133 - 0.08 * loss)
         return [R * sin(a), 3.067 + (R - 0.046) * cos(a), 30.088, u * 0.25, v * 0.16, 0, 0, 1]
       },
       0.91,
@@ -226,8 +241,7 @@ function steps() {
   for (let i = 0; i < count; i++) {
     const y = low - i * rise,
       z = top + (i + 0.5) * tread
-    box('blocks', 0, y - 0.111, z, half * 2, 0.222, i === 0 ? tread : tread + 0.003, 1.12, 0.54)
-    box('rock', 0, y - 0.035, z + tread / 2, 0.001 + half * 2, 0.071, 0.068, 1.28)
+    stoneStep(0, y, z, 2 * half, tread, 0.222, 1.14)
   }
   for (const s of signs) {
     box('rubble', s * 6.53, -0.365, 32.22, 7.77, 1.63, 5.96, 1.31, 0.77)

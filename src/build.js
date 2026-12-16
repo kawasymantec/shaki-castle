@@ -1,8 +1,9 @@
 import { jailLocal, jailAngle, jailOrigin } from './descent-plan.js'
 import { clerestory, jailY } from './cellar-plan.js'
-import { halfWidth, halfLength } from './court-plan.js'
+import { halfWidth, halfLength, pool } from './court-plan.js'
 import * as T from 'three'
 import { diffuse } from './diffuse.js'
+import { weathering } from './weathering.js'
 import { classifyView } from './visibility.js'
 
 export const PI = Math.PI,
@@ -307,13 +308,17 @@ const tiled = new Set(['brick', 'rubble', 'wood', 'iron', 'gold', 'tile', 'leaf'
 function cell(name, x, z) {
   if (zone === 'cellar') return jailLocal(x, z)[0] > 1.85 ? 1 : 0
   if (zone === 'descent') return x < -8.7 ? -2 : x < 0.8 ? -1 : 0
+  // Cull the fine fretwork and coping as one group per material. A
+  // distant sill in the gallery must not keep the whole terrace in view.
+  if (zone === 'outside' && (name === 'stone' || name === 'rock'))
+    return abs(x) < pool.rx + 0.6 && abs(z - pool.z) < pool.rz + 0.6 ? 1 : 0
   if (!tiled.has(name)) return 0
   if (zone === 'outside') return Math.floor(x / 15) + 10 * Math.floor((z + 8) / 16)
   if (zone === 'approach') return Math.floor(x / 22)
   return 0
 }
 const baseColor = new T.Color()
-export function grid(name, nu, nv, point, tint = 1, preserveProfile = false) {
+export function grid(name, nu, nv, point, tint = 1, { preserveProfile = false, fan = false } = {}) {
   const first = point(0, 0)
   const [px, , pz] = world(first[0], first[1], first[2])
   const key = zone + name + ':' + cell(name, px, pz)
@@ -329,6 +334,7 @@ export function grid(name, nu, nv, point, tint = 1, preserveProfile = false) {
   else baseColor.set(tint)
   const { r, g, b: blue } = baseColor
   const size = sizes[name] || 1
+  const indexStart = i.length
   for (let v = 0; v <= nv; v++)
     for (let u = 0; u <= nu; u++) {
       let [a, h, c, s, t, nx, ny, nz, l = 1] = u || v ? point(u / nu, v / nv) : first
@@ -338,9 +344,17 @@ export function grid(name, nu, nv, point, tint = 1, preserveProfile = false) {
       color.push(l * r, l * g, l * blue)
       if (v < nv && u < nu) {
         let k = start + v * (nu + 1) + u
-        i.push(k, k + 1, k + nu + 1, k + nu + 1, k + 1, k + nu + 2)
+        i.push(k, k + 1, k + nu + 1)
+        // The final row of a cap is one centre repeated for UVs.
+        if (!fan || v < nv - 1) i.push(k + nu + 1, k + 1, k + nu + 2)
       }
     }
+  // Removing even one station from a shaped edge can bridge a chip,
+  // leave a crack between faces or close the openings in a carving.
+  if (preserveProfile) {
+    for (let k = indexStart; k < i.length; k++) b.light.push(i[k])
+    return
+  }
   // All detail levels share the same attributes. Only the index lists change.
   // Drop individual grass and flower quads in light mode, but keep a
   // coarser index grid for the fans that form the silhouette of each palm.
@@ -359,13 +373,14 @@ export function grid(name, nu, nv, point, tint = 1, preserveProfile = false) {
     return
   // Use matching subdivisions on both sides of the arched openings.
   const stride = name === 'pave' ? 6 : nu >= 6 ? (nu > 15 && nu % 3 === 0 ? 3 : 2) : 1
-  const sy = preserveProfile ? 1 : name === 'pave' ? 6 : nv >= 3 ? 2 : 1
+  const sy = name === 'pave' ? 6 : nv >= 3 ? 2 : 1
   for (let v = 0; v < nv; v += sy)
     for (let u = 0; u < nu; u += stride) {
       const k = start + v * (nu + 1) + u,
         r = k + min(nu - u, stride),
         step = min(nv - v, sy) * (nu + 1)
-      b.light.push(k, r, k + step, k + step, r, r + step)
+      b.light.push(k, r, k + step)
+      if (!fan || v + sy < nv) b.light.push(k + step, r, r + step)
     }
 }
 
@@ -497,6 +512,7 @@ export function post(m, x, y, z, r, h, r2 = r, n = 10, tint = 1, caps = true) {
           return [x + R * sin(a), y + (s === 1 ? h : 0), z + R * cos(a), R * sin(a), R * cos(a), 0, s, 0]
         },
         tint,
+        { fan: true },
       )
     }
 }
@@ -540,6 +556,7 @@ export function finish() {
   const simple = new Map()
   for (const [key, b] of batches) {
     const name = b.name
+    weathering(b)
     const slider = b.zone.startsWith('slider')
     const geo = new T.BufferGeometry()
     for (const [key, values, n] of [

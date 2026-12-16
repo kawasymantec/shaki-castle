@@ -1,6 +1,6 @@
 import { at, box, grid, floor, post, PI, TAU, sin, cos, lamps, world } from './build.js'
 import { arch, low, step } from './court.js'
-import { pierShaft, stoneStep } from './masonry.js'
+import { pierShaft, stoneStep, wornCourse } from './masonry.js'
 import {
   gate,
   entry,
@@ -37,7 +37,7 @@ export function stairwell() {
       // Close the wall as far as the wider passage behind the gate.
       box('rubble', (s * (aisle + w)) / 2, height / 2, -0.105, aisle - w + 0.04, height, 0.21, 1.05, 0.33)
     }
-    box('blocks', 0, 0.015, 0.184, 2 * w, 0.076, 0.53, 1.25, 0.27)
+    wornCourse('blocks', 0, 0.015, 0.184, 2 * w, 0.076, 0.53, 1.45)
     box('wood', 0, h + 0.039, 0, 2 * w, 0.121, 0.22, 1.04)
     const base = h + 0.085,
       top = 3.132
@@ -269,7 +269,7 @@ export function colonnade() {
       at(axis + s * pier, 0, z, (-s * PI) / 2, () => {
         pierShaft('rubble', 0, 0, t, height, t, 1.88, 1.42)
         box('rock', 0, 0.131, 0, t + 0.092, 0.262, t + 0.084, 1.2, 0.24)
-        box('blocks', 0, 0.336, 0, t + 0.064, 0.145, t + 0.068, 1.3, 0.29)
+        wornCourse('blocks', 0, 0.336, 0, t + 0.064, 0.145, t + 0.068, 1.3)
         if (i === 1 || i === 2) at(0, 1.803, t / 2 + 0.015, 0, medallion)
       })
     }

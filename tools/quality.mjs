@@ -16,8 +16,10 @@ import { classifyView } from '../src/visibility.js'
 import { hall, worldPoint, passage, localPoint } from '../src/approach-plan.js'
 import { door } from '../src/cellar-plan.js'
 import { scene, surface, finish, setDetail } from '../src/build.js'
-import { trees, palms } from '../src/court-plan.js'
+import { trees, palms, pool } from '../src/court-plan.js'
 import { courtyardTrees } from '../src/plants.js'
+import { balustrade } from '../src/balustrade.js'
+import { pierShaft } from '../src/masonry.js'
 
 for (const software of [false, true])
   for (const touch of [false, true]) {
@@ -117,3 +119,60 @@ for (const level of [0, 1, 2]) {
   }
 }
 console.log('Continuous trunks and both palm crowns passed at all three detail levels.')
+
+// Inspect actual carved surfaces. The same openings must be visible
+// from both sides, including in the mobile index buffer.
+setDetail(0)
+for (const material of ['stone', 'rock', 'rubble']) surface(material, 2, {})
+const length = pool.deckX - pool.bridge - 0.24
+balustrade(length, 1)
+for (let i = 0; i < 20; i++) pierShaft('rubble', i * 2.7, 3.21, 0.76, 1.72, 0.88, 1, 1)
+finish()
+const panels = scene.children.filter((m) => m.name === 'stone')
+const carved = scene.children.filter((m) => ['stone', 'rock', 'rubble'].includes(m.name))
+const a = new Vector3(),
+  b = new Vector3(),
+  c = new Vector3(),
+  n = new Vector3(),
+  temp = new Vector3()
+for (const level of [0, 1, 2]) {
+  setDetail(level)
+  for (const m of carved) {
+    const { position, normal } = m.geometry.attributes
+    const indices = m.geometry.index.array
+    for (let i = 0; i < indices.length; i += 3) {
+      const j = indices[i],
+        k = indices[i + 1],
+        l = indices[i + 2]
+      a.fromBufferAttribute(position, j)
+      b.fromBufferAttribute(position, k).sub(a)
+      c.fromBufferAttribute(position, l).sub(a)
+      n.fromBufferAttribute(normal, j)
+        .add(temp.fromBufferAttribute(normal, k))
+        .add(temp.fromBufferAttribute(normal, l))
+      assert.ok(b.cross(c).dot(n) > 0, 'Folded face in ' + m.name + ' at ' + a.toArray())
+    }
+  }
+  const width = (length / 3 - 0.139) / 2
+  const center = width / 2
+  for (const sign of [-1, 1]) {
+    const probe = new Raycaster(new Vector3(), new Vector3(0, 0, -sign), 0, 0.26)
+    const hit = (x, y) => {
+      probe.ray.origin.set(center + x, 0.824 + y, sign * 0.13)
+      return probe.intersectObjects(panels)[0]
+    }
+    assert.ok(!hit(0, 0), 'Occluded centre')
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI) / 4
+      assert.ok(!hit(width * 0.26 * Math.cos(angle), 0.483 * 0.26 * Math.sin(angle)), 'Blocked petal')
+      const mid = angle + Math.PI / 8
+      const edge = hit(width * 0.27 * Math.cos(mid), 0.483 * 0.27 * Math.sin(mid))
+      assert.ok(edge && edge.point.z * sign > 0.025, 'Missing carved stone face')
+    }
+    probe.ray.origin.set(center, 0.824, 0)
+    probe.ray.direction.set(sign, 0, 0)
+    const wall = probe.intersectObjects(panels)[0]
+    assert.ok(wall && wall.distance > 0.018 && wall.distance < 0.026, 'Missing inner reveal')
+  }
+}
+console.log('Pier corners, carved rosettes and inner reveals passed at all three detail levels.')

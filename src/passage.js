@@ -1,5 +1,5 @@
 import { Color } from 'three'
-import { stoneStep } from './masonry.js'
+import { stoneStep, wornCourse } from './masonry.js'
 import { PI, at, box, grid, face, post, sin, cos, max, clamp } from './build.js'
 import { arch, lamp, low, high } from './court.js'
 import { gallery, galleryX, halfWidth, mouth, passages } from './court-plan.js'
@@ -35,7 +35,7 @@ function door(width, y) {
   for (let i = -2; i <= 2; i++) box('iron', i * width * 0.16, y + 2.064, -0.168, 0.029, 0.51, 0.043, 3.4)
   box('wood', 0, y + h / 2, -0.077, 0.066, h, 0.094, 5.66)
   box('door', 0, y + h, -0.121, width, 0.125, 0.124, 6.57)
-  box('rock', 0, y - 0.05, -0.09, width, 0.135, 0.37, 3.85)
+  wornCourse('rock', 0, y - 0.05, -0.09, width, 0.135, 0.37, 3.85)
 }
 
 // Model the visible rising flights. The continuation beyond the bend

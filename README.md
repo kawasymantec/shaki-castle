@@ -68,9 +68,11 @@ WebGL 2 対応のブラウザーで開いてください。スマートフォン
 - [TBSの撮影現場の写真](https://www.tbs.co.jp/VIVANT_tbs/azerbaijan/#location2)と[第20話の場面写真](https://www.tbs.co.jp/VIVANT_tbs/story/img/ep20/ep20_27.jpg)を参考に、四方から渡れる石のテラスと透かし欄干を配置しました。水位は場面によって異なる可能性があり、満水時の反射は散策用の演出です。
 - [現地の石階段の写真](https://tabilapin.com/azerbaijan-sheki-travel/)から二階に上がる外階段を北側の大木の間に一か所設けました。実際の階段の総数や、地下への接続は未確認です。
 
-### 柱、敷石と石階段
+### 石の欄干、柱、敷石と石階段
 
-[西回廊の足元を見る](https://kawasymantec.github.io/shaki-castle/?hour=10.3#paving)　·　[中庭の石階段を上る](https://kawasymantec.github.io/shaki-castle/?hour=15.3#stone-stairs)
+[水盤の欄干を間近で見る](https://kawasymantec.github.io/shaki-castle/?hour=11.98333#railing)　·　[西回廊の足元を見る](https://kawasymantec.github.io/shaki-castle/?hour=10.3#paving)　·　[中庭の石階段を上る](https://kawasymantec.github.io/shaki-castle/?hour=15.3#stone-stairs)
+
+城門から地下の柱廊まで、石積みの角やアーチの縁には所々に欠けを設けました。水盤では欄干の花模様を石の厚みまで彫り抜き、下端には水染みを加えています。日差しを受ける木の手すりは上面を褪せた色にしました。これらの傷や変色の位置は散策用に設定しています。
 
 [一階の回廊の写真](https://www.seigaku.ac.jp/news/ken/12101/)と[TBSの回廊写真](https://www.tbs.co.jp/VIVANT_tbs/azerbaijan/img/location2_ph6.webp)を見比べ、石積みの柱と煉瓦の柱で角の丸みを変えました。赤茶や砂色の敷き材には目地の陰と小さな傾きを付けています。[外階段の写真](https://tabilapin.com/azerbaijan-sheki-travel/)に合わせ、手すりの下は勾配に沿って続く石壁にしました。
 
