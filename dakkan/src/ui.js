@@ -19,12 +19,14 @@ import {
 import { distance, angle, wrap } from './field.js'
 import { paint } from './radar.js'
 import { audio, detectionSignal, playSignal, unlockAudio } from './audio.js'
+import { initFullscreen, isFullscreen } from './fullscreen.js'
 const $ = (id) => document.getElementById(id)
 const msg = (id, t) => {
   if ($(id).textContent !== t) $(id).textContent = t
 }
 let fillPool
 const scene = $('scene'),
+  fullscreen = $('fullscreen'),
   touch = matchMedia('(pointer:coarse)').matches
 const clamp = (x, n) => Math.max(-n, Math.min(n, x))
 let music = false
@@ -66,8 +68,10 @@ function mode(next) {
   menuMode = next
   $('screen').hidden = next === 'play'
   $('hud').hidden = next !== 'play'
+  msg('displayHelp', '')
   state.moved = true
   if (next === 'play') {
+    $('viewControls').append(fullscreen)
     prepareAudio()
     scene.focus({ preventScroll: true })
     redraw = 0
@@ -186,11 +190,15 @@ function mode(next) {
       '<p>' +
         controls +
         ' ' +
-        (touch ? '右上の地図で一時停止。' : '上下キーで前後移動。I・K で上下を向き、Esc で地図と一時停止。') +
+        (touch
+          ? '右上の地図で一時停止。'
+          : '上下キーで前後移動。I・K で上下を向き、M で地図と一時停止。F で全画面を切り替え。') +
         '</p><p><b>しゃがむ　C</b>　姿勢を低くして荷箱の陰に入る。低い梁もくぐれる。地図の赤い扇は敵の正面。橙色は視界の端で、真横でも見つかる。足音にも注意。敵は最後に見た場所（黄の輪）と、その先を調べる。</p><p><b>アクション　E</b>　扉を開ける、ナギを救出する。鉢合わせした時は往路と帰路に一度ずつ押し返せる。</p><p><b>小鈴　R</b>　足元の鈴を拾い、気づかれる前に使うと、近くの一人が鈴を調べに行く。<br><b>待て・呼ぶ　Q</b>　ナギは自分の歩いた道をたどる。合図で待機と合流を切り替える。</p>',
     )
     button('back', '戻る', () => mode({ manual: 'start', guide: 'pause', tips: 'lost' }[next]))
   }
+  if ($('help')) $('help').after(fullscreen)
+  else $('menu').append(fullscreen)
   $('notes').innerHTML = settings
     ? `<label><input id="assist" type="checkbox">警戒をゆるめる</label>
        <label>画質<select id="quality"><option value="light">軽量</option><option value="auto">標準</option><option value="high">高精細</option></select></label>
@@ -238,6 +246,12 @@ function act(fn) {
 export function initUI(setWater) {
   fillPool = setWater
   fillPool(true)
+  initFullscreen(fullscreen, (message) => {
+    if (message) pause()
+    msg('displayHelp', message)
+    if (message) $('displayHelp').scrollIntoView({ block: 'nearest' })
+    state.moved = true
+  })
   mode('start')
   $('pause').onclick = $('mini').onclick = pause
   const cmds = { KeyE: interact, KeyC: crouch, KeyR: lure, KeyQ: wait }
@@ -245,6 +259,11 @@ export function initUI(setWater) {
     $(id).onclick = () => act(fn)
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.code === 'KeyF' && !fullscreen.hidden) {
+      if (!e.repeat) fullscreen.click()
+      return
+    }
+    if (e.code === 'Escape' && isFullscreen()) return
     if (e.code === 'Escape' || e.code === 'KeyM') {
       if (!e.repeat) {
         if (run.mode === 'pause') mode('play')

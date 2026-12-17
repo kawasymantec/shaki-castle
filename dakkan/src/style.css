@@ -155,6 +155,36 @@ h1 {
   min-width: 92px;
   letter-spacing: 0.05em;
 }
+#fullscreen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+#fullscreen svg {
+  width: 21px;
+  height: 21px;
+}
+#menu #fullscreen span {
+  min-width: 4.2em;
+}
+#fullscreen:not(.expanded) path:last-child,
+#fullscreen.expanded path:first-child,
+#hud #fullscreen span {
+  display: none;
+}
+#fullscreen.expanded {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+#displayHelp:not(:empty) {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-left: 2px solid var(--gold);
+  background: #091d2ce6;
+  font-size: 14px;
+  color: var(--cream);
+}
 #menu button.primary {
   font-weight: 700;
   font-size: 17px;
@@ -306,13 +336,21 @@ body[data-ready] #loading {
   display: block;
   width: 100%;
 }
-#pause {
+#viewControls {
   top: var(--t);
   right: calc(var(--r) + clamp(144px, 15vw, 205px) + 14px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#viewControls button {
   width: 44px;
   height: 44px;
   border-radius: 50%;
   padding: 8px;
+}
+#viewControls svg {
+  display: block;
 }
 #hint {
   top: var(--t);
@@ -469,11 +507,8 @@ kbd {
   #mini {
     width: 132px;
   }
-  #pause {
+  #viewControls {
     right: calc(var(--r) + 142px);
-    width: 40px;
-    height: 40px;
-    padding: 7px;
   }
 }
 @media (max-width: 720px) {
@@ -484,7 +519,7 @@ kbd {
   }
   #screen {
     display: block;
-    padding: var(--t) 23px var(--b);
+    padding: var(--t) max(23px, var(--r)) var(--b) max(23px, var(--l));
     background: linear-gradient(0deg, #04111b 4%, #031523d6 48%, #09212b22 100%);
     overflow-y: auto;
   }
@@ -529,6 +564,10 @@ kbd {
     padding: 10px 17px;
     font-size: 15px;
   }
+  #menu #fullscreen {
+    padding-inline: 9px;
+    gap: 4px;
+  }
   #chart {
     width: 100%;
     max-width: 390px;
@@ -558,9 +597,10 @@ kbd {
   #mini {
     width: clamp(94px, 30vw, 138px);
   }
-  #pause {
+  #viewControls {
     top: calc(var(--t) + clamp(94px, 30vw, 138px) + 8px);
     right: var(--r);
+    flex-direction: row-reverse;
   }
   #contact {
     top: calc(var(--t) + 117px);
@@ -600,13 +640,21 @@ kbd {
     max-width: 85%;
   }
 }
+@media (max-width: 384px) {
+  #menu {
+    gap: 6px;
+  }
+  #menu button.primary {
+    padding-inline: 10px;
+  }
+}
 @media (max-height: 515px) and (min-width: 640px) {
   :root {
-    --b: 14px;
-    --t: 11px;
+    --b: max(14px, env(safe-area-inset-bottom));
+    --t: max(11px, env(safe-area-inset-top));
   }
   #screen {
-    padding: 16px var(--r) 16px var(--l);
+    padding: max(16px, var(--t)) var(--r) max(16px, var(--b)) var(--l);
   }
   #panel {
     max-width: 450px;
@@ -653,8 +701,10 @@ kbd {
   #mini {
     width: 99px;
   }
-  #pause {
+  #viewControls {
+    top: var(--t);
     right: calc(var(--r) + 106px);
+    flex-direction: column;
   }
   .objective b {
     font-size: 16px;

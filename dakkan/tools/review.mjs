@@ -39,13 +39,30 @@ try {
     console.log(n)
   }
   if (!dev) {
+    const fullscreen = (active) =>
+      p.waitForFunction(
+        (expected) =>
+          (document.fullscreenElement === document.documentElement) === expected &&
+          document.querySelector('#fullscreen').classList.contains('expanded') === expected,
+        active,
+      )
     await shot('intro')
+    await p.click('#fullscreen')
+    await fullscreen(true)
+    await p.evaluate(() => document.exitFullscreen())
+    await fullscreen(false)
     await p.setViewportSize({ width: 390, height: 844 })
     await shot('intro-phone')
     await p.setViewportSize({ width: 1190, height: 710 })
     await p.click('#help')
     await p.click('#back')
     await p.click('#begin')
+    await p.keyboard.press('f')
+    await fullscreen(true)
+    assert.ok(await p.locator('#hud #fullscreen').isVisible())
+    await p.click('#fullscreen')
+    await fullscreen(false)
+    assert.ok(await p.locator('#hud').isVisible())
     await p.keyboard.down('KeyW')
     await p.waitForTimeout(900)
     await p.keyboard.up('KeyW')
@@ -54,6 +71,11 @@ try {
     await shot('start')
     await p.keyboard.press('Escape')
     await shot('pause')
+    await p.click('#fullscreen')
+    await fullscreen(true)
+    await p.keyboard.press('f')
+    await fullscreen(false)
+    assert.ok(await p.locator('#resume').isVisible())
     await p.click('#resume')
     await p.setViewportSize({ width: 390, height: 844 })
     await shot('phone')

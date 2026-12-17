@@ -6,6 +6,7 @@ for (const f of readdirSync('dist/art')) {
   embedded[f] = uri('art/' + f, { webp: 'image/webp', jpg: 'image/jpeg', h: 'application/octet-stream' }[ext])
 }
 const html = readFileSync('dist/index.html', 'utf8')
+  .replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>/g, '')
   .replaceAll('./crest.svg', uri('crest.svg', 'image/svg+xml'))
   .replace(
     /<link rel="stylesheet"[^>]*href="([^"]+)".*?>/,

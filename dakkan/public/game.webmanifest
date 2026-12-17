@@ -1,0 +1,13 @@
+{
+  "name": "奪還作戦 ｜ シャキ城",
+  "short_name": "奪還作戦",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#061520",
+  "theme_color": "#061520",
+  "icons": [
+    { "src": "./game-icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
