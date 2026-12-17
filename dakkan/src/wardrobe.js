@@ -36,12 +36,12 @@ export function uniform(r, index) {
   ]
   cloth(
     torso.map(([y, w, d, z, v, fv, u, l]) => [
-      y,
+      friend && y > 1.526 ? 1.526 + (y - 1.526) * 0.3 : y,
       0,
       z,
       w * m,
       d * (friend ? 0.87 : 1),
-      friend ? Math.max(46, fv) : v,
+      friend ? Math.max(75, fv) : v,
       C,
       friend ? u * 0.79 : u,
       B,

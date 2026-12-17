@@ -11,13 +11,14 @@ import {
   interact,
   restart,
   nagi,
+  guards,
   checkpoint,
   tell,
   tick,
 } from './mission.js'
 import { distance, angle, wrap } from './field.js'
 import { paint } from './radar.js'
-import { audio } from './audio.js'
+import { audio, detectionSignal, playSignal, unlockAudio } from './audio.js'
 const $ = (id) => document.getElementById(id)
 const msg = (id, t) => {
   if ($(id).textContent !== t) $(id).textContent = t
@@ -27,6 +28,14 @@ const scene = $('scene'),
   touch = matchMedia('(pointer:coarse)').matches
 const clamp = (x, n) => Math.max(-n, Math.min(n, x))
 let music = false
+let signals = true
+let detection = detectionSignal()
+function prepareAudio() {
+  if (!signals && !music) return
+  unlockAudio().catch(() => {
+    if (!$('hud').hidden) tell('音声を開始できません。設定で発見音を入れ直してください', 4)
+  })
+}
 export const state = {
   hour: 22 + 58 / 60,
   playing: false,
@@ -59,6 +68,7 @@ function mode(next) {
   $('hud').hidden = next !== 'play'
   state.moved = true
   if (next === 'play') {
+    prepareAudio()
     scene.focus({ preventScroll: true })
     redraw = 0
     return
@@ -182,7 +192,12 @@ function mode(next) {
     button('back', '戻る', () => mode({ manual: 'start', guide: 'pause', tips: 'lost' }[next]))
   }
   $('notes').innerHTML = settings
-    ? '<label><input id="assist" type="checkbox">警戒をゆるめる</label> <label>画質<select id="quality"><option value="light">軽量</option><option value="auto">標準</option><option value="high">高精細</option></select></label><label><input type="checkbox" id="sound">環境音</label>'
+    ? `<label><input id="assist" type="checkbox">警戒をゆるめる</label>
+       <label>画質<select id="quality"><option value="light">軽量</option><option value="auto">標準</option><option value="high">高精細</option></select></label>
+       <span role="group" aria-label="音の設定" style="display:inline-flex">
+         <label><input type="checkbox" id="signals">発見音</label>
+         <label><input type="checkbox" id="sound">環境音</label>
+       </span>`
     : ''
   if (settings) {
     $('assist').checked = run.assist
@@ -192,6 +207,11 @@ function mode(next) {
       state.quality = e.target.value
       fillPool(state.quality !== 'light')
       state.moved = true
+    }
+    $('signals').checked = signals
+    $('signals').onchange = (e) => {
+      signals = e.target.checked
+      if (signals) prepareAudio()
     }
     $('sound').checked = music
     $('sound').onchange = async () => {
@@ -290,6 +310,7 @@ export function initUI(setWater) {
 }
 export function advance(dt) {
   if (run.instant) {
+    detection = detectionSignal()
     state.instant = state.moved = state.lighting = true
     run.instant = false
   }
@@ -302,6 +323,8 @@ export function advance(dt) {
 export function simulate(dt, walked) {
   if (!state.modal) {
     tick(dt, walked)
+    const cue = detection(guards, run.seconds)
+    if (signals && cue) playSignal(cue)
     if (run.mode !== menuMode) mode(run.mode)
   }
   const hour = run.seconds >= 120 ? 23 : 22 + 58 / 60
@@ -336,6 +359,7 @@ export function updateHud() {
   msg('stage', run.back ? '脱出' : '潜入')
   msg('clock', two(Math.floor(n / 3600) % 24) + ':' + two(Math.floor(n / 60) % 60))
   msg('place', placeNameSafe())
+  $('mark').hidden = distance(p, nagi) < 1.8 && Math.abs(wrap(angle(p, nagi) - p.yaw)) < 0.32
   msg('objective', p.floor > 1.1 ? '一階の北回廊へ戻る' : goal())
   $('bearing').style.transform = 'rotate(' + f + 'rad)'
   msg('label', nav.name + '　' + Math.max(1, Math.round(dist)) + ' m')

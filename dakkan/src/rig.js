@@ -29,6 +29,7 @@ export function tailor() {
     rig = {},
     jointIds = {},
     brow = [],
+    smile = [],
     lids = []
   function bone(name, parent, x, y, z = 0) {
     const b = new T.Bone()
@@ -151,9 +152,14 @@ export function tailor() {
         for (let k = 0; k < 3; k++) closed[top * 3 + k] = (xyz[bottom * 3 + k] - xyz[top * 3 + k]) * 0.98
       }
       g.morphTargetsRelative = true
-      const tense = new Float32Array(xyz.length)
-      for (const [id, x, y, z] of brow) tense.set([x, y, z], id * 3)
-      g.morphAttributes.position = [new T.BufferAttribute(closed, 3), new T.BufferAttribute(tense, 3)]
+      const shapes = [new T.BufferAttribute(closed, 3)]
+      for (const points of [brow, smile]) {
+        if (!points.length) continue
+        const delta = new Float32Array(xyz.length)
+        for (const [id, x, y, z] of points) delta.set([x, y, z], id * 3)
+        shapes.push(new T.BufferAttribute(delta, 3))
+      }
+      g.morphAttributes.position = shapes
     }
     g.computeBoundingSphere()
     const model = new T.SkinnedMesh(g, materials)
@@ -164,7 +170,7 @@ export function tailor() {
     model.receiveShadow = true
     return model
   }
-  return { brow, lids, rig, vertex, pill, cord, pad, cloth, tri, quad, mesh }
+  return { brow, smile, lids, rig, vertex, pill, cord, pad, cloth, tri, quad, mesh }
 }
 export function bodyJoint(y) {
   if (y < 1.06) return blend('hips', 'spine', (y - 0.94) / 0.12)

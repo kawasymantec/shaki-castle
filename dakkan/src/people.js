@@ -8,6 +8,20 @@ import { tailor, clamp, sin, cos, both } from './rig.js'
 import { uniform } from './wardrobe.js'
 import { head } from './heads.js'
 
+// Keep the rescue reaction brief. The following pose is quieter, and
+// either companion being spotted interrupts the smile.
+export function nagiExpression(g, mission) {
+  const since = g.rescuedAt == null ? Infinity : mission.seconds - g.rescuedAt
+  const relief = T.MathUtils.smoothstep(since, 0.05, 0.85) * (1 - T.MathUtils.smoothstep(since, 2.1, 4.8))
+  const threat = Math.max(mission.watch?.visibleTarget ? 0.68 : 0, clamp((mission.alert - 0.08) * 2.4))
+  const calm = !mission.back ? 0.1 : g.walking ? 0.27 : 0.56 + 0.055 * sin(mission.seconds * 1.45)
+  return {
+    smile: (calm + (1 - calm) * relief) * (1 - threat),
+    brow: (mission.back ? 0 : 0.12) + 0.49 * threat,
+    nod: since < 1.65 ? 0.106 * (1 - threat) * sin((Math.PI * since) / 1.65) ** 4 : 0,
+  }
+}
+
 let atlas
 export async function loadPeople() {
   atlas = await Promise.all(['guard', 'nagi', 'portraits', 'patrol'].map((f) => texture(f + '.webp')))
@@ -15,7 +29,8 @@ export async function loadPeople() {
 }
 function material(map, lantern, roughness, r) {
   const m = new T.MeshStandardMaterial({ map, vertexColors: true, roughness, side: T.DoubleSide })
-  m.customProgramCacheKey = () => (r ? 'cast-face-3' : 'cast-cloth-3')
+  const companion = r?.smile.length > 0
+  m.customProgramCacheKey = () => (companion ? 'cast-nagi' : r ? 'cast-face-3' : 'cast-cloth-3')
   m.onBeforeCompile = (s) => {
     if (r) {
       s.uniforms.eyes = { value: r.irises }
@@ -40,6 +55,16 @@ function material(map, lantern, roughness, r) {
         )
     }
     s.uniforms.lantern = lantern
+    if (companion) {
+      // The portrait already contains occlusion under the brows. Give the
+      // skin a broad bounce light to avoid shading those recesses twice.
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `vec3 bounce=mix(vec3(.42,.54,.72),vec3(1.5,1.34,1.12),lantern);
+         outgoingLight=mix(outgoingLight,diffuseColor.rgb*bounce,.48);
+         #include <opaque_fragment>`,
+      )
+    }
     s.fragmentShader =
       'uniform float lantern;\n' +
       s.fragmentShader.replace(
@@ -89,7 +114,9 @@ export function person(index, shadow) {
     listening = 0,
     turnCycle = 0,
     pivotWeight = 0,
-    stagger = 0
+    stagger = 0,
+    chin = 0,
+    attention = 0
   const damp = T.MathUtils.damp
   return (g, dt) => {
     const d = distance(player, g),
@@ -111,19 +138,33 @@ export function person(index, shadow) {
       phase = time * 2.78 + index,
       lung = sin(phase),
       pace = friend ? (g.low ? 1.68 : 3.12) : g.pace
-    const blink = (time + index * 0.73) % (3.16 + 0.24 * index)
-    mesh.morphTargetInfluences[0] = clamp(1 - Math.abs(blink - 0.84) / 0.094)
+    const blink = (time + index * 0.73 + (friend ? 0.38 * sin(time * 0.48) : 0)) % (3.16 + 0.24 * index)
+    const weights = mesh.morphTargetInfluences
+    weights[0] = clamp(1 - Math.abs(blink - 0.84) / (friend ? 0.114 : 0.094))
     const previous = bodyYaw
-    const target = friend ? 0 : clamp((g.alert || 0) * 2.6 + Number(g.task === 'check') * 0.48)
-    mesh.morphTargetInfluences[1] = damp(
-      mesh.morphTargetInfluences[1],
-      friend ? (run.back ? 0.32 : 0.15) : target,
-      12,
-      dt,
-    )
     const gaze = friend ? wrap(angle(g, player) - bodyYaw) : wrap(g.gaze - bodyYaw)
-    const glance = clamp(gaze * 9, -7, 7) + 1.8 * Math.sin(Math.floor(time * 1.55 + index) * 3.42)
-    r.glance.set(damp(r.glance.x, glance, 25, dt), damp(r.glance.y, (g.pitch || 0) * 7, 18, dt))
+    if (friend) {
+      const { brow, smile, nod } = nagiExpression(g, run)
+      weights[1] = fresh ? brow : damp(weights[1], brow, 9, dt)
+      weights[2] = fresh ? smile : damp(weights[2], smile, smile < weights[2] ? 8 : 5, dt)
+      // Look up to meet the player's eyes rather than looking through
+      // the eyebrows. A crouching player is below her standing eye line.
+      const eyes = g.floor + 1.575 - 0.45 * bend
+      const pitch = Math.atan2(player.floor + 1.64 - run.eye * 0.69 - eyes, Math.max(d - 0.1, 0.5))
+      const aim = clamp(pitch * 0.82, -0.31, 0.26) - nod + 0.026 - 0.06 * walking
+      chin = fresh ? aim : damp(chin, aim, 7, dt)
+      const lookAside = 0.18 * sin(time * 1.64) * clamp(1.6 * sin(2.1 * time) - 0.58)
+      const look = (g.walking ? -0.07 * sin(stride) : clamp(gaze, -0.79, 0.79)) + lookAside
+      attention = fresh ? look : damp(attention, look, 8, dt)
+    } else {
+      const target = clamp((g.alert || 0) * 2.6 + Number(g.task === 'check') * 0.48)
+      weights[1] = damp(weights[1], target, 12, dt)
+    }
+    const glance = clamp((gaze - attention) * 9, -7, 7) + 1.8 * sin(Math.floor(time * 1.55 + index) * 3.42)
+    r.glance.set(
+      damp(r.glance.x, glance, 25, dt),
+      damp(r.glance.y, friend ? -chin * 7 : (g.pitch || 0) * 7, 18, dt),
+    )
     listening = damp(
       listening,
       Number(!friend && (g.signal > 0.04 || (g.intent === '応援' && g.age < 1.1))),
@@ -152,11 +193,7 @@ export function person(index, shadow) {
       tilt = 0.043 * turn,
       idle = 1 - walking
     const crouch = clamp(bend + 0.84 * stagger)
-    const headTurn = friend
-      ? g.walking
-        ? -0.09 * sin(stride)
-        : clamp(wrap(angle(g, player) - bodyYaw), -0.79, 0.79)
-      : clamp(wrap(g.gaze - bodyYaw), -1.04, 1.04)
+    const headTurn = friend ? attention : clamp(wrap(g.gaze - bodyYaw), -1.04, 1.04)
     const lean = 0.05 + 0.13 * urgent + 0.12 * effort + 0.68 * crouch
     const lift = 0.5 * (1 - cos(stride * 2)) * walking
     b.hips.position.set(
@@ -176,7 +213,7 @@ export function person(index, shadow) {
       -0.018 * swing - 0.12 * stagger,
     )
     b.neck.rotation.set(lean * 0.48 - 0.012 * lung, -headTurn * 0.21, tilt)
-    const down = friend ? (run.back ? 0.1 : 0.045 + 0.043 * sin(phase * 0.5)) : g.pitch || 0
+    const down = friend ? -chin : g.pitch || 0
     b.head.rotation.set(
       lean * 0.46 - down - 0.38 * stagger + 0.016 * sin(phase * 0.79),
       -0.42 * headTurn - 0.02 * sin(phase),

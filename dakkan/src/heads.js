@@ -1,6 +1,30 @@
 import * as T from 'three'
 import { both, PI, sin, cos, clamp } from './rig.js'
-import fit from './face-fit.json'
+import fit from './face-fit.json' with { type: 'json' }
+
+// Nagi's portrait has a relaxed, closed mouth. Counter the downward brow
+// tilt in the fitted mesh, then build a smile from the same skin vertices.
+// Distances below are millimetres relative to the eye line.
+function expression(point) {
+  const [x, y, z] = point
+  if (z > -0.06) return
+  const side = Math.sign(x)
+  const u = Math.abs(x * 1000),
+    v = (1.686 - y) * 1000
+  const area = (a, b, w, h) => Math.exp(-(((u - a) / w) ** 2 + ((v - b) / h) ** 2))
+  const inner = area(17, -16, 23, 10)
+  const corner = area(26, 78, 17, 16)
+  const cheek = area(39, 42, 20, 23)
+  const lid = area(34, 7, 13, 5)
+  point[1] += 0.0035 * inner + 0.0011 * corner
+  point[0] += side * 0.0011 * inner
+  const lift = corner * (x > 0 ? 0.0075 : 0.0069)
+  return [
+    side * (0.0038 * corner + 0.0009 * cheek),
+    lift + 0.0044 * cheek + 0.0015 * lid + 0.001 * inner,
+    0.0014 * corner - 0.0019 * cheek,
+  ]
+}
 
 // 468-vertex topology from MediaPipe canonical_face_model.obj (Apache 2.0).
 // The positions and UVs were fitted separately to six original portraits.
@@ -47,6 +71,15 @@ export function head(r, index) {
     1.686 + (cy - v) * size,
     (z - 207) * size - 0.034,
   ])
+  if (friend) {
+    // Preserve the portrait's cheek width and soften the scan's exaggerated
+    // depth around the eye sockets at close first-person distances.
+    for (const p of xyz) {
+      const width = clamp((Math.abs(p[0]) - 0.031) / 0.026)
+      p[0] *= 1 + width * 0.047 * clamp((1.758 - p[1]) / 0.064)
+      p[2] = -0.099 + (p[2] + 0.099) * 0.86
+    }
+  }
   if (!friend) {
     // Tuck concealed cheek, lip and chin geometry inside the lining. The
     // extra clearance matters for deeply folded cloth and varied jawlines.
@@ -57,24 +90,33 @@ export function head(r, index) {
     }
   }
   function skin(p, u, v, brightness = 1) {
+    // The outer cheek landmarks lie on the edge of the portrait. Keep
+    // profile views inside the skin, including the mipmap footprint.
+    if (friend) {
+      const cheek = clamp((v - 445) / 120) * clamp((Math.abs(u - cx) - 134) / 57)
+      u += (cx - u) * 0.13 * cheek
+    }
     return vertex(...p, head, shade.clone().multiplyScalar(brightness), ...uv(u, v))
   }
-  const first = skin(xyz[0], prof[0][0], prof[0][1])
-  for (let i = 1; i < 468; i++) {
+  let first
+  for (let i = 0; i < 468; i++) {
     const [u, v] = prof[i]
     const j = clamp((v - 690) / 170)
+    const smile = friend && expression(xyz[i])
     const [x, y, z] = xyz[i]
-    if (y > 1.661 && y < 1.74 && Math.abs(x) < 0.064 && z < -0.079) {
-      const f = Math.exp(-(((y - 1.705) / 0.012) ** 2 + ((Math.abs(x) - 0.024) / 0.027) ** 2))
-      r.brow.push([first + i, -Math.sign(x) * f * 0.0025, -0.0054 * f, -0.0012 * f])
-    }
     const margin = clamp((Math.abs(u - cx) - 200) / 42)
-    skin(
+    const id = skin(
       xyz[i],
       u,
       v,
       (1 - 0.29 * j - 0.17 * margin) * (cap || helmet ? 0.75 + 0.25 * clamp((v - 337) / 127) : 1),
     )
+    if (!i) first = id
+    if (smile) r.smile.push([id, ...smile])
+    if (y > 1.661 && y < 1.74 && Math.abs(x) < 0.064 && z < -0.079) {
+      const f = Math.exp(-(((y - 1.705) / 0.012) ** 2 + ((Math.abs(x) - 0.024) / 0.027) ** 2))
+      r.brow.push([id, -Math.sign(x) * f * 0.0025, -0.0054 * f, -0.0012 * f])
+    }
   }
   for (let i = 0; i < fit.triangles.length; i += 3) {
     const [a, b, c] = fit.triangles.slice(i, i + 3)
@@ -98,7 +140,13 @@ export function head(r, index) {
         y + 0.038 * t * tUp + 0.028 * t * lo,
         z + t * (0.052 + 0.028 * lo - 0.023 * tUp),
       ]
-      return skin(p, u + (cx - u) * 0.094 * t, v - 119 * t * tUp + 15 * t * lo, 0.98 - 0.31 * t)
+      const inset = friend ? 0.08 * lo : 0.094
+      return skin(
+        p,
+        u + (cx - u) * inset * t,
+        v - (friend ? 185 : 119) * t * tUp + 15 * t * lo,
+        0.98 - 0.31 * t,
+      )
     })
     for (let i = 0; i < next.length; i++) {
       const j = (i + 1) % next.length
@@ -107,34 +155,74 @@ export function head(r, index) {
     prev = next
   }
   const sample = (fx) => Object.assign(fx, { slot: 1 })
-  const hair = sample((x, y, z) => uv(cx + 155 * Math.sin(x * 20 + z * 15), 102 + 77 * sin(13 * y + z * 5)))
-  const nape = sample((x, y, z) => uv(cx + 129 * sin(x * 23), 859 + 25 * cos(y * 41)))
-  pill(0, 1.559, -0.007, 0.068, 0.118, 0.069, 'neck', 0xb49580, [-0.14, 0, 0], nape)
-  pill(0, 1.671, 0.008, 0.074, 0.107, 0.077, head, 0xbfa999, [], nape, 20)
+  const hair = sample((x, y, z) => uv(cx + 132 * sin(x * 20 + z * 15), 111 + 29 * sin(13 * y + z * 5)))
+  const nape = sample((x, y) =>
+    friend ? uv(cx - x * 1820, 853 + (1.556 - y) * 410) : uv(cx + 129 * sin(x * 23), 859 + 25 * cos(y * 41)),
+  )
+  if (friend) pill(0, 1.558, -0.016, 0.059, 0.12, 0.063, 'neck', 0xeedfd1, [-0.14, 0, 0], nape, 20)
+  else pill(0, 1.559, -0.007, 0.068, 0.118, 0.069, 'neck', 0xb49580, [-0.14, 0, 0], nape)
+  if (friend) pill(0, 1.672, 0.002, 0.072, 0.091, 0.071, head, 0xbfa999, [], nape, 20)
+  else pill(0, 1.671, 0.008, 0.074, 0.107, 0.077, head, 0xbfa999, [], nape, 20)
   for (const k of both) {
-    const ear = sample((x, y, z) =>
-      uv((friend ? 1166 : 392) - k * (267 + (x * k - 0.081) * 1690), 491 + (1.667 - y) * 2500),
-    )
-    pill(k * 0.081 * w, 1.666, -0.018, 0.015, 0.034, 0.021, head, 0xd0b299, [0.24, 0, k * 0.07], ear)
+    if (!friend) {
+      const ear = sample((x, y) => uv(392 - k * (267 + (x * k - 0.081) * 1690), 491 + (1.667 - y) * 2500))
+      pill(k * 0.081 * w, 1.666, -0.018, 0.015, 0.034, 0.021, head, 0xd0b299, [0.24, 0, k * 0.07], ear)
+      continue
+    }
+    // The two ears have different crops. Follow the sloping outline down
+    // to each lobe, modelling the outer helix and the hollow inside.
+    let outer
+    for (const [radius, width, tone] of [
+      [0.84, 0.067, 0.52],
+      [1, 0.081, 0.75],
+      [0.88, 0.089, 1],
+      [0.73, 0.087, 0.8],
+      [0.63, 0.083, 0.62],
+      [0.43, 0.086, 0.87],
+      [0, 0.08, 0.48],
+    ]) {
+      const ring = []
+      for (let j = 0; j <= 20; j++) {
+        const a = (PI * j) / 10
+        const top = radius * cos(a),
+          side = radius * sin(a)
+        const u = cx - k * ((k === 1 ? 262 : 277) + 19 * top + 11 * side)
+        const point = [
+          k * (width + 0.004 * top + 0.003 * side),
+          1.663 + 0.029 * top,
+          -0.023 + 0.006 * top + 0.017 * side * (1 + 0.22 * top),
+        ]
+        ring.push(vertex(...point, head, shade.clone().multiplyScalar(tone * 0.8), ...uv(u, 496 - 51 * top)))
+        if (outer && j) quad(1, outer[j - 1], outer[j], ring[j], ring[j - 1])
+      }
+      outer = ring
+    }
   }
   // Hair cap follows the hairline instead of projecting a face on a ball.
   let row
+  const segments = friend ? 56 : 32
   for (let j = 0; j <= 12; j++) {
     const ring = []
-    for (let i = 0; i <= 32; i++) {
-      const a = (2 * PI * i) / 32,
+    for (let i = 0; i <= segments; i++) {
+      const a = (2 * PI * i) / segments,
         front = Math.max(0, cos(a)),
         back = Math.max(0, -cos(a))
       const phi = (0.012 + j / 12) * (1.61 - 0.676 * front ** 2 + 0.55 * back + 0.025 * sin(a * 8))
-      const rr = (1 + 0.031 * cos(a * 8 + j * 0.1) + 0.009 * sin(a * 17 - j * 0.55)) * sin(phi)
-      const x = 0.09 * rr ** 0.81 * sin(a),
+      const noise = 0.031 * cos(a * 8 + j * 0.1) + 0.009 * sin(a * 17 - j * 0.55)
+      const rr = (1 + (friend ? 0.28 : 1) * noise) * sin(phi)
+      const ear = friend ? 0.013 * clamp((phi - 1.08) * 2) * sin(a) ** 8 : 0
+      const x = (0.09 - ear) * rr ** 0.81 * sin(a),
         y = 1.686 + 0.127 * cos(phi),
         z = -0.012 - 0.108 * rr ** 0.91 * cos(a)
       ring.push(
         skin(
           [x, y, z],
-          cx + Math.sin(a) * (paired ? 143 : 74),
-          paired ? 71 + j * 7 + sin(a * 4) * 11 : 99 + j * 4 + 11 * sin(a * 4),
+          cx + sin(a) * (friend ? -192 * sin(phi) : paired ? 143 : 74),
+          friend
+            ? 54 + 7.6 * j + 33 * sin(a) ** 2
+            : paired
+              ? 71 + j * 7 + sin(a * 4) * 11
+              : 99 + j * 4 + 11 * sin(a * 4),
           paired ? 0.73 : index === 4 ? 0.32 : 0.21,
         ),
       )
@@ -143,23 +231,6 @@ export function head(r, index) {
     row = ring
   }
   if (friend) {
-    for (const k of both) {
-      for (let i = 0; i < 6; i++) {
-        const q = i * 0.0016
-        cord(
-          [
-            [k * 0.003, 1.754 + q, -0.11],
-            [k * 0.025, 1.757 + q, -0.104],
-            [k * 0.05, 1.745 + q, -0.084],
-            [k * 0.07, 1.718 + q, -0.059],
-            [k * 0.078, 1.705 + q, -0.03],
-          ],
-          0.0018,
-          head,
-          i % 2 ? 0x1f1a1a : 0x312525,
-        )
-      }
-    }
     pill(0, 1.655, 0.096, 0.055, 0.055, 0.054, head, 0xe9daca, [-0.2, 0, 0], hair, 20)
     for (const k of both) {
       for (let i = 0; i < 10; i++) {

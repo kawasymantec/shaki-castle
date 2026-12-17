@@ -158,6 +158,7 @@ function restore() {
     instant: true,
   })
   Object.assign(nagi, back ? pose(p) : friendStart, {
+    rescuedAt: null,
     yaw: -jailAngle + Math.PI,
     low: false,
     stride: 0,
@@ -290,7 +291,7 @@ export function interact() {
       run.back = true
       run.charge = 1
       run.hold = false
-      Object.assign(nagi, friendStart, { yaw: Math.PI - jailAngle, low: false })
+      Object.assign(nagi, friendStart, { yaw: Math.PI - jailAngle, low: false, rescuedAt: run.seconds })
       trail = [{ ...jail(front.x, -46.4), low: false }, pose(p)]
       snap(5, rescuePoint, jail(front.x, -43.2), '四番の牢')
       tell('ナギを救出。二人で井戸へ戻る', 4)
