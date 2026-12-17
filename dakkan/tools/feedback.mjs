@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
+import { Vector4 } from 'three'
 import { detectionSignal } from '../src/audio.js'
 import { guards, reset, run } from '../src/mission.js'
 import { patrol, initializeGuard } from '../src/patrol.js'
 import { axis } from '../src/descent-plan.js'
 import { head } from '../src/heads.js'
 import { tailor } from '../src/rig.js'
-import { nagiExpression } from '../src/people.js'
+import { nagiExpression, lookAtRescuer } from '../src/nagi.js'
 
 for (const hz of [10, 30, 60, 120]) {
   for (const companion of [false, true]) {
@@ -46,22 +47,62 @@ const mood = (seconds, alert = 0, walking = false) =>
 const saved = mood(8.1)
 const waiting = mood(17)
 const danger = mood(8.1, 0.67)
+const breath = mood(7.65)
+assert.equal(mood(7).jaw, 0)
+assert.ok(mood(7.17).brow < mood(7).brow && mood(7.17).breath > 0)
+assert.equal(mood(7.4).blink, 1)
+assert.ok(breath.breath < 0 && breath.jaw > 0.8 && breath.smile > breath.cheek)
+assert.ok(mood(8.35).jaw === 0 && mood(9).jaw > 0.25 && waiting.jaw === 0)
 assert.ok(saved.smile > 0.92 && saved.nod > 0)
 assert.ok(waiting.smile < saved.smile && waiting.smile > mood(17, 0, true).smile)
 assert.ok(danger.smile === 0 && danger.brow > waiting.brow && danger.nod === 0)
 assert.ok(nagiExpression({ rescuedAt: null }, { back: true, seconds: 8.1, alert: 0 }).smile < 0.7)
+
+// A sideways step should shift gaze before the head catches up. The
+// nearest threat takes precedence, even mid-smile.
+const gaze = new Vector4()
+const partner = { x: 0, z: 0, floor: 0, stride: 0, rescuedAt: 7 }
+const player = { x: 0, z: -1, floor: 0 }
+const mission = { seconds: 8.25, eye: 0, back: true, alert: 0 }
+const look = lookAtRescuer(mission, player, gaze)
+const track = (fresh = false) =>
+  look(partner, nagiExpression(partner, mission), {
+    bodyYaw: 0,
+    d: 1,
+    bend: 0,
+    walking: 0,
+    dt: 1 / 60,
+    fresh,
+  })
+track(true)
+player.x = 0.56
+const step = track()
+const firstGlance = gaze.x
+for (let i = 0; i < 42; i++) track()
+assert.ok(step.yaw < track().yaw && firstGlance > gaze.x && gaze.x > 0)
+mission.watch = { x: -2, z: -1, visibleTarget: 'ナギ' }
+assert.ok(nagiExpression(partner, mission).smile < 0.25)
+assert.ok(track(true).yaw < 0 && gaze.x < 0)
 
 for (const who of [0, 5]) {
   const r = tailor()
   head(r, who)
   const mesh = r.mesh([])
   const shapes = mesh.geometry.morphAttributes.position
-  assert.equal(shapes.length, who === 5 ? 3 : 2)
+  assert.equal(shapes.length, who === 5 ? 5 : 2)
+  assert.equal(mesh.geometry.groups.length, who === 5 ? 4 : 3)
   for (const shape of shapes) assert.ok(shape.array.every(Number.isFinite))
   if (who === 5) {
-    const smile = shapes[2]
+    const [blink, , smile, cheeks, jaw] = shapes
     for (const lip of [61, 291]) assert.ok(smile.getY(lip) > smile.getY(13) + 0.004)
-    for (const cheek of [205, 425]) assert.ok(smile.getY(cheek) > 0.002)
+    for (const cheek of [205, 425]) assert.ok(cheeks.getY(cheek) > 0.002)
+    const gap = (jaw.getY(13) - jaw.getY(14)) * breath.jaw
+    assert.ok(gap > 0.0045 && gap < 0.006 && jaw.getY(152) < 0)
+    const rest = mesh.geometry.attributes.position
+    for (const strength of [0, 0.5, 1]) {
+      const y = (id) => rest.getY(id) + blink.getY(id) * (1 - 0.18 * strength) + cheeks.getY(id) * strength
+      for (const [top, bottom] of r.lids) assert.ok(Math.abs(y(top) - y(bottom)) < 1e-6)
+    }
   }
   mesh.geometry.dispose()
 }

@@ -30,6 +30,8 @@ export function tailor() {
     jointIds = {},
     brow = [],
     smile = [],
+    cheek = [],
+    jaw = [],
     lids = []
   function bone(name, parent, x, y, z = 0) {
     const b = new T.Bone()
@@ -70,6 +72,7 @@ export function tailor() {
     return idx
   }
   function tri(m, a, b, c) {
+    indices[m] ??= []
     indices[m].push(a, b, c)
   }
   function quad(m, a, b, c, d) {
@@ -147,17 +150,29 @@ export function tailor() {
     g.setIndex(indices.flat())
     g.computeVertexNormals()
     if (lids.length) {
-      const closed = new Float32Array(xyz.length)
-      for (const [top, bottom] of lids) {
-        for (let k = 0; k < 3; k++) closed[top * 3 + k] = (xyz[bottom * 3 + k] - xyz[top * 3 + k]) * 0.98
-      }
       g.morphTargetsRelative = true
+      const closed = new Float32Array(xyz.length)
       const shapes = [new T.BufferAttribute(closed, 3)]
-      for (const points of [brow, smile]) {
+      for (const points of [brow, smile, cheek, jaw]) {
         if (!points.length) continue
         const delta = new Float32Array(xyz.length)
         for (const [id, x, y, z] of points) delta.set([x, y, z], id * 3)
         shapes.push(new T.BufferAttribute(delta, 3))
+      }
+      // Keep the two rims coincident at the end of a blink, even when
+      // smiling. The cheek raises the lower lid more than the upper one.
+      for (const [top, bottom] of lids) {
+        for (let k = 0; k < 3; k++) {
+          const a = top * 3 + k,
+            b = bottom * 3 + k
+          const gap = xyz[b] - xyz[a]
+          closed[a] = gap * (cheek.length ? 0.86 : 0.98)
+          if (!cheek.length) continue
+          closed[b] = -gap * 0.14
+          shapes[1].array[a] = shapes[1].array[b] = 0
+          shapes[3].array[a] = gap * 0.032
+          shapes[3].array[b] = -gap * 0.148
+        }
       }
       g.morphAttributes.position = shapes
     }
@@ -170,7 +185,7 @@ export function tailor() {
     model.receiveShadow = true
     return model
   }
-  return { brow, smile, lids, rig, vertex, pill, cord, pad, cloth, tri, quad, mesh }
+  return { brow, smile, cheek, jaw, lids, rig, vertex, pill, cord, pad, cloth, tri, quad, mesh }
 }
 export function bodyJoint(y) {
   if (y < 1.06) return blend('hips', 'spine', (y - 0.94) / 0.12)

@@ -3,24 +3,12 @@ import * as T from 'three'
 import { scene, texture } from './build.js'
 import { guards, nagi, run } from './mission.js'
 import { player } from './navigation.js'
-import { angle, wrap, distance } from './field.js'
+import { wrap, distance } from './field.js'
 import { tailor, clamp, sin, cos, both } from './rig.js'
 import { uniform } from './wardrobe.js'
 import { head } from './heads.js'
-
-// Keep the rescue reaction brief. The following pose is quieter, and
-// either companion being spotted interrupts the smile.
-export function nagiExpression(g, mission) {
-  const since = g.rescuedAt == null ? Infinity : mission.seconds - g.rescuedAt
-  const relief = T.MathUtils.smoothstep(since, 0.05, 0.85) * (1 - T.MathUtils.smoothstep(since, 2.1, 4.8))
-  const threat = Math.max(mission.watch?.visibleTarget ? 0.68 : 0, clamp((mission.alert - 0.08) * 2.4))
-  const calm = !mission.back ? 0.1 : g.walking ? 0.27 : 0.56 + 0.055 * sin(mission.seconds * 1.45)
-  return {
-    smile: (calm + (1 - calm) * relief) * (1 - threat),
-    brow: (mission.back ? 0 : 0.12) + 0.49 * threat,
-    nod: since < 1.65 ? 0.106 * (1 - threat) * sin((Math.PI * since) / 1.65) ** 4 : 0,
-  }
-}
+import { nagiExpression, lookAtRescuer } from './nagi.js'
+import { eyeMaterial } from './eyes.js'
 
 let atlas
 export async function loadPeople() {
@@ -32,7 +20,7 @@ function material(map, lantern, roughness, r) {
   const companion = r?.smile.length > 0
   m.customProgramCacheKey = () => (companion ? 'cast-nagi' : r ? 'cast-face-3' : 'cast-cloth-3')
   m.onBeforeCompile = (s) => {
-    if (r) {
+    if (r && !companion) {
       s.uniforms.eyes = { value: r.irises }
       s.uniforms.eyeScale = { value: r.eyeScale }
       s.uniforms.glance = { value: r.glance }
@@ -56,12 +44,25 @@ function material(map, lantern, roughness, r) {
     }
     s.uniforms.lantern = lantern
     if (companion) {
-      // The portrait already contains occlusion under the brows. Give the
-      // skin a broad bounce light to avoid shading those recesses twice.
+      // Recover the portrait's fine skin texture only at close range.
+      // Limit local contrast so the eyelid and hairline don't get halos.
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+         vec3 albedo=texture2D(map,vMapUv,-.18).rgb;
+         vec3 soft=texture2D(map,vMapUv,1.3).rgb;
+         vec2 texel=vec2(1536.,1024.)*vec2(vMapUv.x,1.-vMapUv.y);
+         float skin=smoothstep(183.,270.,texel.y);
+         float closeUp=1.-smoothstep(1.1,2.2,length(vViewPosition));
+         albedo+=clamp((albedo-soft)*.34,vec3(-.025),vec3(.025))*skin*closeUp;
+         diffuseColor.rgb*=max(vec3(0.),albedo)*mix(vec3(1.),vec3(.86,.87,.91),skin);
+      `,
+      )
+      // Preserve the soft socket shadows in the original portrait.
       s.fragmentShader = s.fragmentShader.replace(
         '#include <opaque_fragment>',
-        `vec3 bounce=mix(vec3(.42,.54,.72),vec3(1.5,1.34,1.12),lantern);
-         outgoingLight=mix(outgoingLight,diffuseColor.rgb*bounce,.48);
+        `vec3 bounce=mix(vec3(.42,.54,.72),vec3(1.16,1.09,1.06),lantern);
+         outgoingLight=mix(outgoingLight,diffuseColor.rgb*bounce,.46);
          #include <opaque_fragment>`,
       )
     }
@@ -89,14 +90,18 @@ export function person(index, shadow) {
   uniform(r, index)
   head(r, index)
   if (!friend) sling(r, index)
-  r.glance = new T.Vector2()
+  r.glance = friend ? new T.Vector4() : new T.Vector2()
+  const look = friend ? lookAtRescuer(run, player, r.glance) : null
   const b = r.rig
+  const chestRest = b.chest.position.y
   const lantern = { value: 0 }
-  const mesh = r.mesh([
+  const materials = [
     material(atlas[friend ? 1 : 0], lantern, 0.83),
     material(atlas[r.paired ? 2 : 3], lantern, 0.64, r),
     material(null, lantern, 0.58),
-  ])
+  ]
+  if (friend) materials.push(eyeMaterial(r, atlas[2], lantern))
+  const mesh = r.mesh(materials)
   mesh.castShadow = false
   root.add(mesh, shadow(1.25, 1.08))
   const feet = both.map(() => shadow(0.33, 0.57))
@@ -114,9 +119,7 @@ export function person(index, shadow) {
     listening = 0,
     turnCycle = 0,
     pivotWeight = 0,
-    stagger = 0,
-    chin = 0,
-    attention = 0
+    stagger = 0
   const damp = T.MathUtils.damp
   return (g, dt) => {
     const d = distance(player, g),
@@ -138,33 +141,26 @@ export function person(index, shadow) {
       phase = time * 2.78 + index,
       lung = sin(phase),
       pace = friend ? (g.low ? 1.68 : 3.12) : g.pace
-    const blink = (time + index * 0.73 + (friend ? 0.38 * sin(time * 0.48) : 0)) % (3.16 + 0.24 * index)
     const weights = mesh.morphTargetInfluences
-    weights[0] = clamp(1 - Math.abs(blink - 0.84) / (friend ? 0.114 : 0.094))
     const previous = bodyYaw
-    const gaze = friend ? wrap(angle(g, player) - bodyYaw) : wrap(g.gaze - bodyYaw)
+    const pose = friend ? nagiExpression(g, run) : null
     if (friend) {
-      const { brow, smile, nod } = nagiExpression(g, run)
-      weights[1] = fresh ? brow : damp(weights[1], brow, 9, dt)
-      weights[2] = fresh ? smile : damp(weights[2], smile, smile < weights[2] ? 8 : 5, dt)
-      // Look up to meet the player's eyes rather than looking through
-      // the eyebrows. A crouching player is below her standing eye line.
-      const eyes = g.floor + 1.575 - 0.45 * bend
-      const pitch = Math.atan2(player.floor + 1.64 - run.eye * 0.69 - eyes, Math.max(d - 0.1, 0.5))
-      const aim = clamp(pitch * 0.82, -0.31, 0.26) - nod + 0.026 - 0.06 * walking
-      chin = fresh ? aim : damp(chin, aim, 7, dt)
-      const lookAside = 0.18 * sin(time * 1.64) * clamp(1.6 * sin(2.1 * time) - 0.58)
-      const look = (g.walking ? -0.07 * sin(stride) : clamp(gaze, -0.79, 0.79)) + lookAside
-      attention = fresh ? look : damp(attention, look, 8, dt)
+      const { brow, smile, cheek, jaw, blink } = pose
+      weights[1] = fresh ? brow : damp(weights[1], brow, 12, dt)
+      weights[2] = fresh ? smile : damp(weights[2], smile, smile < weights[2] ? 11 : 7, dt)
+      weights[3] = fresh ? cheek : damp(weights[3], cheek, 8, dt)
+      weights[4] = fresh ? jaw : damp(weights[4], jaw, 15, dt)
+      const rest = 0.27 * pose.glanceDown + 0.07 * (1 - pose.danger)
+      weights[0] = (rest + (1 - rest) * blink) * (1 - 0.18 * weights[3])
     } else {
+      const blink = (time + index * 0.73) % (3.16 + 0.24 * index)
+      weights[0] = clamp(1 - Math.abs(blink - 0.84) / 0.094)
       const target = clamp((g.alert || 0) * 2.6 + Number(g.task === 'check') * 0.48)
       weights[1] = damp(weights[1], target, 12, dt)
+      const gaze = wrap(g.gaze - bodyYaw)
+      const glance = clamp(gaze * 9, -7, 7) + 1.8 * sin(Math.floor(time * 1.55 + index) * 3.42)
+      r.glance.set(damp(r.glance.x, glance, 25, dt), damp(r.glance.y, (g.pitch || 0) * 7, 18, dt))
     }
-    const glance = clamp((gaze - attention) * 9, -7, 7) + 1.8 * sin(Math.floor(time * 1.55 + index) * 3.42)
-    r.glance.set(
-      damp(r.glance.x, glance, 25, dt),
-      damp(r.glance.y, friend ? -chin * 7 : (g.pitch || 0) * 7, 18, dt),
-    )
     listening = damp(
       listening,
       Number(!friend && (g.signal > 0.04 || (g.intent === '応援' && g.age < 1.1))),
@@ -178,7 +174,9 @@ export function person(index, shadow) {
     bend = damp(bend, Number(!!g.low), 12, dt)
     effort = damp(
       effort,
-      friend ? Number(run.back) : clamp(g.alert * 1.83 + (g.search > 0 ? 0.35 : 0)),
+      friend
+        ? Number(run.back) * (0.35 + 0.65 * Math.max(walking, pose.danger))
+        : clamp(g.alert * 1.83 + (g.search > 0 ? 0.35 : 0)),
       6,
       dt,
     )
@@ -193,7 +191,8 @@ export function person(index, shadow) {
       tilt = 0.043 * turn,
       idle = 1 - walking
     const crouch = clamp(bend + 0.84 * stagger)
-    const headTurn = friend ? attention : clamp(wrap(g.gaze - bodyYaw), -1.04, 1.04)
+    const face = friend ? look(g, pose, { bodyYaw, d, bend, walking, dt, fresh }) : null
+    const headTurn = friend ? face.yaw : clamp(wrap(g.gaze - bodyYaw), -1.04, 1.04)
     const lean = 0.05 + 0.13 * urgent + 0.12 * effort + 0.68 * crouch
     const lift = 0.5 * (1 - cos(stride * 2)) * walking
     b.hips.position.set(
@@ -207,17 +206,18 @@ export function person(index, shadow) {
       -0.12 * swing - 0.22 * headTurn,
       -0.027 * swing - tilt + 0.017 * cos(phase * 0.63),
     )
+    if (friend) b.chest.position.y = chestRest + 0.009 * pose.breath + 0.002 * lung
     b.chest.rotation.set(
       -lean * 0.49 + 0.013 * lung - 0.07 * stagger,
       -0.127 * swing - 0.15 * headTurn,
       -0.018 * swing - 0.12 * stagger,
     )
     b.neck.rotation.set(lean * 0.48 - 0.012 * lung, -headTurn * 0.21, tilt)
-    const down = friend ? -chin : g.pitch || 0
+    const down = friend ? -face.pitch : g.pitch || 0
     b.head.rotation.set(
       lean * 0.46 - down - 0.38 * stagger + 0.016 * sin(phase * 0.79),
       -0.42 * headTurn - 0.02 * sin(phase),
-      -0.03 * sin(phase * 0.45),
+      -0.03 * sin(phase * 0.45) + (pose?.tilt ?? 0),
     )
     for (const [i, k] of both.entries()) {
       const wave = k * sin(stride),
