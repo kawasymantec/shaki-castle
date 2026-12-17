@@ -58,11 +58,13 @@ npm run offline
 
 - `npm run build` はウェブ配信用の `dist/` を作成します。`npm run offline` は配布用の単一HTMLも作成します。
 - `src/mission.js` に救出、同行、チェックポイント、`src/patrol.js` に見回りと捜索があります。`src/field.js` が遮蔽物、`src/cast.js` が人物と荷箱の配置、`src/radar.js` が地図、`src/ui.js` が操作画面です。
-- 人物は `src/people.js` で姿勢を制御します。骨格は `src/rig.js`、服は `src/wardrobe.js`、装備と腕の動きは `src/patrol-costume.js`、マスクと頭部は `src/heads.js` です。
+- 人物の骨格は `src/rig.js`、頭部は `src/heads.js` です。`src/people.js` で各人物の動きを制御します。見張りの制服は `src/wardrobe.js`、装備と腕の動きは `src/patrol-costume.js` にあります。
+- ナギの衣装とブーツは `src/nagi-outfit.js`、立ち姿と歩行は `src/nagi-pose.js` にあります。歩幅は移動距離に合わせ、踏み切りでは足の前側に体重を移してかかとを上げます。
 - ナギの表情と視線は `src/nagi.js`、瞳と唇の内側の描画は `src/eyes.js` で調整できます。救出時には息を吐いてから頬がゆるみ、警戒時には見張りの方向に顔を向けます。救出後のチェックポイントから再開するときは、この救出演出を繰り返しません。
 - `src/occlusion.js` は歩行用の余白を除いた柱・壁・動く扉・荷箱で視線を判定します。`tools/vision.mjs` は左右の視野を7種類のフレームレートで確認し、段差と柱の区別、捜索後の復帰も検証します。
 - `tools/patrol.mjs` は見張りの反応、捜索と復帰、応援、遮蔽物の判定を検証します。`tools/mission.mjs` は通常の壁判定・移動速度での往復に加え、全記録地点からの再開後60秒間の安全と、北回廊で発見されてからの再開・脱出を検証します。ほかに散策版の通路、照明、表示のテストを含みます。
 - `tools/feedback.mjs` は見張りの視認と発見音の同期、複数の見張りがいるときの重複防止、救出と警戒に伴うナギの表情の変化を検証します。
+- `tools/nagi.mjs` はナギの立ち姿、つま先の反り、歩幅を検証します。歩行、しゃがみ、方向転換を組み合わせ、平地で靴底が接地するかを変形後の頂点から調べます。
 - `node tools/review.mjs` は Linux の /usr/bin/chromium でオフライン版を開いて表示・操作を確認します。`node tools/review.mjs scenes` は開発サーバーで各エリアの画面を撮影します。撮影用の地点移動は製品の操作には含まれません。
 
 

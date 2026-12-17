@@ -9,11 +9,27 @@ const eyeLine = new Set([
 ])
 const lowerLip = new Set([95, 88, 178, 87, 14, 317, 402, 318, 324])
 const mouth = new Set([78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, ...lowerLip])
+// Small opening about the line between the condyles, just in front of
+// the ears. Bake the arc's endpoint into the existing breathing morph.
+const opening = 0.065
+function mandible([, y, z], weight) {
+  const dy = y - 1.666,
+    dz = z + 0.026
+  return [
+    weight * ((cos(opening) - 1) * dy + sin(opening) * dz),
+    weight * ((cos(opening) - 1) * dz - sin(opening) * dy - 0.001),
+  ]
+}
+function jawWeight([x, y]) {
+  const depth = 1.61 - y
+  const chin = clamp(depth / 0.009) * Math.exp(-((x / (0.023 + 0.55 * Math.max(0, depth))) ** 2))
+  return Math.max(chin, clamp((depth + 0.009) / 0.037))
+}
 // The lip corners and the muscles around the eyes have separate timing.
 // Distances below are millimetres relative to the eye line.
 function expression(point, landmark) {
   const [x, y, z] = point
-  if (z > -0.06) return
+  if (z > -0.06 && y > 1.619) return
   const side = Math.sign(x)
   const u = Math.abs(x * 1000),
     v = (1.686 - y) * 1000
@@ -26,20 +42,44 @@ function expression(point, landmark) {
   point[0] += side * 0.0011 * inner
   // The original portrait has a closed seam. The lower rim, lip and
   // chin move together while the upper lip stays anchored to the nose.
-  const chin = Math.max(v - 76, 0)
   const seam = mouth.has(landmark)
   const lower = lowerLip.has(landmark)
-  const jaw = seam
-    ? Number(lower) * clamp(1 - ((x * 1000 + 1) / 21.5) ** 2)
-    : clamp(chin / 8) * Math.exp(-((u / (23 + 0.55 * chin)) ** 2))
+  const jaw = seam ? Number(lower) * clamp(1 - ((x * 1000 + 1) / 21.5) ** 2) : jawWeight(point)
+  const [drop, back] = mandible(point, jaw)
   const lift = (seam ? !lower : v < 76) ? area(0, 77, 14, 9) : 0
   const round = area(22, 78, 14, 12)
   return {
     smile: [side * 0.0036 * corner, corner * (x > 0 ? 0.007 : 0.0062), 0.0016 * corner],
     cheek: [side * 0.0012 * cheek, 0.0048 * cheek + 0.0014 * lid + 0.001 * inner, -0.0026 * cheek],
     // Part the lips, draw the corners in, and rotate the chin back.
-    jaw: [-side * 0.0015 * round, -0.0054 * jaw + 0.0008 * lift, 0.0018 * jaw - 0.0009 * round],
+    jaw: [-side * 0.0015 * round, drop + 0.0008 * lift, back - 0.0009 * round],
   }
+}
+
+// Transverse profiles in millimetres from chin (152) to temples (127/356).
+// The two control points round the mandible. The final point lies inside
+// the neck, behind the visible edge even as the jaw and neck move.
+const jawProfiles = [
+  [0, 1563, -80, 0, 1566, -64, 0, 1586, -37],
+  [13, 1564, -78, 11, 1567, -62, 9, 1586, -36],
+  [23, 1567, -73, 18, 1569, -54, 16, 1587, -34],
+  [32, 1572, -65, 27, 1575, -47, 23, 1588, -31],
+  [42, 1577, -53, 35, 1581, -41, 30, 1590, -26],
+  [54, 1586, -45, 44, 1587, -32, 33, 1595, -22],
+  [63, 1596, -32, 55, 1595, -22, 38, 1602, -16],
+  [69, 1611, -23, 62, 1606, -13, 43, 1610, -7],
+  [74, 1631, -16, 67, 1622, -1, 46, 1621, 6],
+  [77, 1653, -9, 68, 1643, 12, 43, 1640, 23],
+  [80, 1669, -10, 75, 1668, 24, 37, 1662, 34],
+  [82, 1684, -18, 78, 1683, 22, 44, 1683, 36],
+]
+function jawSection(point, profile, t) {
+  const d = 1 - t
+  return point.map((value, i) => {
+    const sign = i === 0 ? Math.sign(value) : 1
+    const curve = 3 * d * d * t * profile[i] + 3 * d * t * t * profile[3 + i] + t * t * t * profile[6 + i]
+    return value * d * d * d + (sign * curve) / 1000
+  })
 }
 
 // 468-vertex topology from MediaPipe canonical_face_model.obj (Apache 2.0).
@@ -109,8 +149,8 @@ export function head(r, index) {
     // The outer cheek landmarks lie on the edge of the portrait. Keep
     // profile views inside the skin, including the mipmap footprint.
     if (friend) {
-      const cheek = clamp((v - 445) / 120) * clamp((Math.abs(u - cx) - 134) / 57)
-      u += (cx - u) * 0.13 * cheek
+      const cheek = clamp((v - 432) / 125) * clamp((Math.abs(u - cx) - 134) / 57)
+      u += (cx - u) * 0.09 * cheek
     }
     return vertex(...p, head, shade.clone().multiplyScalar(brightness), ...uv(u, v))
   }
@@ -149,11 +189,33 @@ export function head(r, index) {
   // Complete the sides of the face and forehead, then close the underside
   // into the neck. The extending temple rings keep profile views watertight.
   let prev = rim.map((i) => first + i)
-  for (let h = 1; h <= 4; h++) {
-    const t = h / 4
-    const next = rim.map((i) => {
+  const layers = friend ? 9 : 4
+  const chinIndex = rim.indexOf(152)
+  for (let h = 1; h <= layers; h++) {
+    const t = h / layers
+    const next = rim.map((i, corner) => {
       const [x, y, z] = xyz[i],
         [u, v] = prof[i]
+      const steps = Math.abs(corner - chinIndex)
+      const section = jawProfiles[Math.min(steps, rim.length - steps)]
+      if (friend && section) {
+        const p = jawSection(xyz[i], section, t)
+        // Pull the colour sample in from the outer border of the scan so
+        // a single row of skin doesn't stretch from the ear to the nape.
+        const margin = clamp((Math.abs(u - cx) - 200) / 42)
+        const shade = 1 - 0.17 * margin - 0.29 * clamp((v - 690) / 170)
+        const temple = clamp((690 - v) / 110)
+        const id = skin(
+          p,
+          u + (cx - u) * t * (0.23 + 0.28 * temple),
+          v + t * (13 + 105 * temple),
+          shade * (1 - 0.55 * t * t),
+        )
+        const weight = jawWeight(xyz[i]) * (1 - t * t)
+        if (weight) r.jaw.push([id, 0, ...mandible(p, weight)])
+        return id
+      }
+
       const tUp = clamp((y - 1.692) * 23),
         lo = clamp((1.625 - y) * 17)
       const p = [
@@ -186,12 +248,12 @@ export function head(r, index) {
     let previous
     for (const [y, rx, rz, center, tone] of [
       [1.461, 0.084, 0.078, -0.009, 0.38],
-      [1.497, 0.068, 0.069, -0.009, 0.5],
-      [1.524, 0.058, 0.061, -0.009, 0.77],
-      [1.551, 0.055, 0.059, -0.01, 0.87],
-      [1.578, 0.056, 0.06, -0.011, 0.72],
-      [1.601, 0.061, 0.062, -0.01, 0.57],
-      [1.636, 0.065, 0.067, -0.006, 0.61],
+      [1.497, 0.061, 0.062, -0.008, 0.5],
+      [1.524, 0.05, 0.054, -0.007, 0.77],
+      [1.551, 0.045, 0.051, -0.006, 0.87],
+      [1.578, 0.046, 0.052, -0.006, 0.72],
+      [1.601, 0.053, 0.056, -0.006, 0.57],
+      [1.636, 0.062, 0.064, -0.005, 0.61],
       [1.674, 0.068, 0.069, -0.003, 0.65],
     ]) {
       const ring = []
@@ -222,30 +284,43 @@ export function head(r, index) {
       pill(k * 0.081 * w, 1.666, -0.018, 0.015, 0.034, 0.021, head, 0xd0b299, [0.24, 0, k * 0.07], ear)
       continue
     }
-    // The two ears have different crops. Follow the sloping outline down
-    // to each lobe, modelling the outer helix and the hollow inside.
+    // Reuse unobstructed skin from the cheek. The frontal photograph
+    // contains hairs crossing the ears which stretch in profile.
     let outer
     for (const [radius, width, tone] of [
-      [0.84, 0.067, 0.52],
-      [1, 0.081, 0.75],
-      [0.88, 0.089, 1],
-      [0.73, 0.087, 0.8],
-      [0.63, 0.083, 0.62],
-      [0.43, 0.086, 0.87],
-      [0, 0.08, 0.48],
+      [0.76, 0.061, 0.53],
+      [1, 0.079, 0.77],
+      [0.9, 0.087, 1.02],
+      [0.79, 0.086, 0.87],
+      [0.69, 0.082, 0.57],
+      [0.5, 0.085, 0.94],
+      [0.29, 0.081, 0.56],
+      [0, 0.079, 0.34],
     ]) {
       const ring = []
-      for (let j = 0; j <= 20; j++) {
-        const a = (PI * j) / 10
+      for (let j = 0; j <= 28; j++) {
+        const a = (PI * j) / 14
         const top = radius * cos(a),
           side = radius * sin(a)
-        const u = cx - k * ((k === 1 ? 262 : 277) + 19 * top + 11 * side)
+        const lobe = clamp((-cos(a) - 0.48) / 0.45) * clamp((width - 0.061) / 0.016)
+        const tragus = Math.exp(-(((top + 0.14) / 0.18) ** 2 + ((side + 0.58) / 0.25) ** 2))
+        const fold = Math.exp(-(((top - 0.29) / 0.12) ** 2 + ((side + 0.28) / 0.39) ** 2))
+        const depth = width + 0.004 * top + 0.009 * side + 0.005 * tragus + 0.002 * fold
+        const round = 0.074 + 0.009 * sin(PI * radius) + 0.004 * side
         const point = [
-          k * (width + 0.004 * top + 0.003 * side),
-          1.663 + 0.029 * top,
-          -0.023 + 0.006 * top + 0.017 * side * (1 + 0.22 * top),
+          k * (depth + (round - depth) * lobe),
+          1.664 + 0.03 * top - 0.002 * (1 - radius),
+          -0.012 + 0.007 * top + 0.016 * side * (1 + 0.22 * top) - 0.004 * (1 - radius),
         ]
-        ring.push(vertex(...point, head, shade.clone().multiplyScalar(tone * 0.8), ...uv(u, 496 - 51 * top)))
+        const intensity = tone + lobe * radius * (0.85 - tone) + 0.29 * tragus + 0.26 * fold
+        ring.push(
+          vertex(
+            ...point,
+            head,
+            shade.clone().multiplyScalar(intensity * 0.86),
+            ...uv(cx - k * (162 + 21 * side), 619 - 50 * top),
+          ),
+        )
         if (outer && j) quad(1, outer[j - 1], outer[j], ring[j], ring[j - 1])
       }
       outer = ring
@@ -260,7 +335,9 @@ export function head(r, index) {
       const a = (2 * PI * i) / segments,
         front = Math.max(0, cos(a)),
         back = Math.max(0, -cos(a))
-      const edge = friend ? -0.038 * front + 0.018 * sin(17 * a + 1) + 0.014 * cos(27 * a) : 0
+      const edge = friend
+        ? -0.038 * front + 0.008 * sin(17 * a + 1) + 0.006 * cos(27 * a) + 0.095 * sin(a) ** 8
+        : 0
       const phi = (0.012 + j / 12) * (1.61 - 0.676 * front ** 2 + 0.55 * back + 0.025 * sin(a * 8) + edge)
       const noise = 0.031 * cos(a * 8 + j * 0.1) + 0.009 * sin(a * 17 - j * 0.55)
       const rr = (1 + (friend ? 0.28 : 1) * noise) * sin(phi)
@@ -292,19 +369,19 @@ export function head(r, index) {
         cord(
           [
             [k * (0.061 - a), 1.768, -0.051],
-            [k * 0.082, 1.722 - a, -0.037],
-            [k * (0.081 + a * 0.15), 1.698 - a, 0.018],
-            [k * 0.058, 1.682 - a, 0.072],
+            [k * 0.081, 1.728 - a, -0.04 + a * 0.52],
+            [k * (0.079 + a * 0.08), 1.705 - a * 1.32, 0.011],
+            [k * 0.052, 1.683 - a, 0.066],
             [k * 0.01, 1.657, 0.1],
           ],
-          0.0024,
+          0.00045,
           head,
-          i % 2 ? 0x282523 : 0x181719,
+          i % 2 ? 0x211e1e : 0x181719,
         )
       }
       for (let i = 0; i < 4; i++) {
-        const q = 0.073 + 0.0014 * i
-        const tip = 1.653 - i * 0.006 + 0.006 * sin(2 * i + k)
+        const q = 0.072 + 0.001 * i
+        const tip = 1.667 - i * 0.005 + 0.006 * sin(2 * i + k)
         cord(
           [
             [k * 0.052, 1.755, -0.07],
@@ -312,7 +389,7 @@ export function head(r, index) {
             [k * (q + 0.003), tip + 0.021, -0.045 + 0.004 * sin(i + k)],
             [k * (q - 0.007 + 0.004 * cos(i)), tip, -0.033 + 0.005 * cos(i + k)],
           ],
-          0.00055 + 0.0002 * (i % 2),
+          0.00033 + 0.00012 * (i % 2),
           head,
           i % 2 ? 0x493a33 : 0x2b2221,
         )

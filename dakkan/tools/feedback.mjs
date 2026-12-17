@@ -85,7 +85,7 @@ assert.ok(nagiExpression(partner, mission).smile < 0.25)
 assert.ok(track(true).yaw < 0 && gaze.x < 0)
 
 for (const who of [0, 5]) {
-  const r = tailor()
+  const r = tailor(who === 5)
   head(r, who)
   const mesh = r.mesh([])
   const shapes = mesh.geometry.morphAttributes.position
@@ -98,6 +98,14 @@ for (const who of [0, 5]) {
     for (const cheek of [205, 425]) assert.ok(cheeks.getY(cheek) > 0.002)
     const gap = (jaw.getY(13) - jaw.getY(14)) * breath.jaw
     assert.ok(gap > 0.0045 && gap < 0.006 && jaw.getY(152) < 0)
+    // The chin travels back farther than the lower lip. Points near
+    // the mandibular angles move less, and the temples stay fixed.
+    assert.ok(jaw.getZ(152) > jaw.getZ(14) && jaw.getZ(14) > 0)
+    for (const id of [172, 397]) {
+      assert.ok(jaw.getY(152) < jaw.getY(id) && jaw.getY(id) < 0)
+      assert.ok(jaw.getZ(id) > 0 && jaw.getZ(id) < jaw.getZ(152))
+    }
+    for (const id of [127, 356]) assert.equal(Math.hypot(jaw.getY(id), jaw.getZ(id)), 0)
     const rest = mesh.geometry.attributes.position
     for (const strength of [0, 0.5, 1]) {
       const y = (id) => rest.getY(id) + blink.getY(id) * (1 - 0.18 * strength) + cheeks.getY(id) * strength

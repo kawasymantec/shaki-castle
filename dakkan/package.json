@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "シャキ城・奪還作戦 3Dステルスゲーム",
   "scripts": {
-    "test": "node tools/patrol.mjs && node tools/vision.mjs && node tools/feedback.mjs && node tools/mission.mjs && node tools/walk.mjs && node tools/vestibule.mjs && node tools/descent.mjs && node tools/quality.mjs && node tools/lighting.mjs",
+    "test": "node tools/patrol.mjs && node tools/vision.mjs && node tools/feedback.mjs && node tools/nagi.mjs && node tools/mission.mjs && node tools/walk.mjs && node tools/vestibule.mjs && node tools/descent.mjs && node tools/quality.mjs && node tools/lighting.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

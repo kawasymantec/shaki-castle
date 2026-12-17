@@ -8,6 +8,7 @@ import { tailor, clamp, sin, cos, both } from './rig.js'
 import { uniform } from './wardrobe.js'
 import { head } from './heads.js'
 import { nagiExpression, lookAtRescuer } from './nagi.js'
+import { makeNagiPose, nagiScale } from './nagi-pose.js'
 import { eyeMaterial } from './eyes.js'
 
 let atlas
@@ -44,20 +45,45 @@ function material(map, lantern, roughness, r) {
     }
     s.uniforms.lantern = lantern
     if (companion) {
+      // The frontal portrait has almost no pixels for the plane between
+      // the cheekbone and the ear. Project a second patch in bind space
+      // here so that pores follow the cheek when the head turns. Reuse
+      // the detail lookup, keeping two texture reads per fragment.
+      const side = 'varying vec3 vSideSkin;\n'
+      s.vertexShader =
+        side +
+        s.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+         float sideMix = smoothstep(.046,.066,abs(position.x))
+                       * smoothstep(-.083,-.048,position.z)
+                       * (1.-smoothstep(-.023,.009,position.z))
+                       * smoothstep(1.594,1.63,position.y)
+                       * (1.-smoothstep(1.66,1.687,position.y))
+                       * step(.22,uv.y) * step(uv.y,.66);
+         vec2 patchUv = vec2(1159.-sign(position.x)*(147.+1450.*(position.z+.041)),
+                             434.+1650.*(position.y-1.645)) / vec2(1536.,1024.);
+         vSideSkin = vec3(patchUv,sideMix);`,
+        )
       // Recover the portrait's fine skin texture only at close range.
       // Limit local contrast so the eyelid and hairline don't get halos.
-      s.fragmentShader = s.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
+      s.fragmentShader =
+        side +
+        s.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
          vec3 albedo=texture2D(map,vMapUv,-.18).rgb;
-         vec3 soft=texture2D(map,vMapUv,1.3).rgb;
+         float cheek=smoothstep(.025,.88,vSideSkin.z);
+         float patchUse=step(.001,vSideSkin.z);
+         vec3 detail=texture2D(map,mix(vMapUv,vSideSkin.xy,patchUse),1.3-1.3*patchUse).rgb;
          vec2 texel=vec2(1536.,1024.)*vec2(vMapUv.x,1.-vMapUv.y);
          float skin=smoothstep(183.,270.,texel.y);
          float closeUp=1.-smoothstep(1.1,2.2,length(vViewPosition));
-         albedo+=clamp((albedo-soft)*.34,vec3(-.025),vec3(.025))*skin*closeUp;
+         albedo+=clamp((albedo-detail)*.34,vec3(-.025),vec3(.025))*skin*closeUp*(1.-patchUse);
+         albedo=mix(albedo,detail,.95*cheek);
          diffuseColor.rgb*=max(vec3(0.),albedo)*mix(vec3(1.),vec3(.86,.87,.91),skin);
       `,
-      )
+        )
       // Preserve the soft socket shadows in the original portrait.
       s.fragmentShader = s.fragmentShader.replace(
         '#include <opaque_fragment>',
@@ -86,14 +112,13 @@ function material(map, lantern, roughness, r) {
 export function person(index, shadow) {
   const friend = index === 5
   const root = new T.Group()
-  const r = tailor()
+  const r = tailor(friend)
   uniform(r, index)
   head(r, index)
   if (!friend) sling(r, index)
   r.glance = friend ? new T.Vector4() : new T.Vector2()
   const look = friend ? lookAtRescuer(run, player, r.glance) : null
   const b = r.rig
-  const chestRest = b.chest.position.y
   const lantern = { value: 0 }
   const materials = [
     material(atlas[friend ? 1 : 0], lantern, 0.83),
@@ -105,13 +130,13 @@ export function person(index, shadow) {
   mesh.castShadow = false
   root.add(mesh, shadow(1.25, 1.08))
   const feet = both.map(() => shadow(0.33, 0.57))
+  const poseNagi = friend ? makeNagiPose(b, feet) : null
   root.add(...feet)
   root.traverse((o) => o.layers.set(1))
-  root.scale.setScalar([0.993, 0.965, 1.028, 1, 0.98, 0.936][index])
+  root.scale.setScalar([0.993, 0.965, 1.028, 1, 0.98, nagiScale][index])
   root.visible = false
   scene.add(root)
-  let stride = 0,
-    walking = 0,
+  let walking = 0,
     bend = 0,
     turn = 0,
     effort = 0,
@@ -131,7 +156,6 @@ export function person(index, shadow) {
       bodyYaw = g.yaw
       walking = Number(!!g.walking)
       bend = Number(!!g.low)
-      stride = g.stride
       turn = 0
       effort = listening = stagger = pivotWeight = turnCycle = 0
     }
@@ -139,8 +163,7 @@ export function person(index, shadow) {
     lantern.value = (friend ? 0.21 : 0.12) + (friend ? 0.79 : 0.88) * lamp
     const time = run.seconds,
       phase = time * 2.78 + index,
-      lung = sin(phase),
-      pace = friend ? (g.low ? 1.68 : 3.12) : g.pace
+      lung = sin(phase)
     const weights = mesh.morphTargetInfluences
     const previous = bodyYaw
     const pose = friend ? nagiExpression(g, run) : null
@@ -161,38 +184,30 @@ export function person(index, shadow) {
       const glance = clamp(gaze * 9, -7, 7) + 1.8 * sin(Math.floor(time * 1.55 + index) * 3.42)
       r.glance.set(damp(r.glance.x, glance, 25, dt), damp(r.glance.y, (g.pitch || 0) * 7, 18, dt))
     }
-    listening = damp(
-      listening,
-      Number(!friend && (g.signal > 0.04 || (g.intent === '応援' && g.age < 1.1))),
-      12,
-      dt,
-    )
     bodyYaw += clamp(wrap(g.yaw - bodyYaw), -dt * 4.35, dt * 4.35)
     root.position.set(g.x, g.floor + 0.004, g.z)
     root.rotation.y = -bodyYaw
     walking = damp(walking, Number(g.walking), 14, dt)
     bend = damp(bend, Number(!!g.low), 12, dt)
-    effort = damp(
-      effort,
-      friend
-        ? Number(run.back) * (0.35 + 0.65 * Math.max(walking, pose.danger))
-        : clamp(g.alert * 1.83 + (g.search > 0 ? 0.35 : 0)),
-      6,
-      dt,
-    )
-    stagger = damp(stagger, Number(g.stun > 0.4), 9, dt)
-    stride = g.stride
-    const urgent = walking * clamp((pace - 1.4) / 1.4)
     const pivot = dt ? clamp((bodyYaw - previous) / dt / 4, -1, 1) : 0
     turn = damp(turn, pivot, 9, dt)
     turnCycle += Math.abs(bodyYaw - previous) * 4.52
     pivotWeight = damp(pivotWeight, clamp(Math.abs(pivot) * 1.5) * (1 - walking), 13, dt)
-    const swing = sin(stride) * walking,
+    if (friend) {
+      const face = look(g, pose, { bodyYaw, d, bend, walking, dt, fresh })
+      poseNagi(g, face, pose, phase, walking, bend, turn, pivotWeight, turnCycle)
+      return
+    }
+    listening = damp(listening, Number(g.signal > 0.04 || (g.intent === '応援' && g.age < 1.1)), 12, dt)
+    effort = damp(effort, clamp(g.alert * 1.83 + (g.search > 0 ? 0.35 : 0)), 6, dt)
+    stagger = damp(stagger, Number(g.stun > 0.4), 9, dt)
+    const urgent = walking * clamp((g.pace - 1.4) / 1.4)
+    const stride = g.stride,
+      swing = sin(stride) * walking,
       tilt = 0.043 * turn,
       idle = 1 - walking
     const crouch = clamp(bend + 0.84 * stagger)
-    const face = friend ? look(g, pose, { bodyYaw, d, bend, walking, dt, fresh }) : null
-    const headTurn = friend ? face.yaw : clamp(wrap(g.gaze - bodyYaw), -1.04, 1.04)
+    const headTurn = clamp(wrap(g.gaze - bodyYaw), -1.04, 1.04)
     const lean = 0.05 + 0.13 * urgent + 0.12 * effort + 0.68 * crouch
     const lift = 0.5 * (1 - cos(stride * 2)) * walking
     b.hips.position.set(
@@ -206,18 +221,17 @@ export function person(index, shadow) {
       -0.12 * swing - 0.22 * headTurn,
       -0.027 * swing - tilt + 0.017 * cos(phase * 0.63),
     )
-    if (friend) b.chest.position.y = chestRest + 0.009 * pose.breath + 0.002 * lung
     b.chest.rotation.set(
       -lean * 0.49 + 0.013 * lung - 0.07 * stagger,
       -0.127 * swing - 0.15 * headTurn,
       -0.018 * swing - 0.12 * stagger,
     )
     b.neck.rotation.set(lean * 0.48 - 0.012 * lung, -headTurn * 0.21, tilt)
-    const down = friend ? -face.pitch : g.pitch || 0
+    const down = g.pitch || 0
     b.head.rotation.set(
       lean * 0.46 - down - 0.38 * stagger + 0.016 * sin(phase * 0.79),
       -0.42 * headTurn - 0.02 * sin(phase),
-      -0.03 * sin(phase * 0.45) + (pose?.tilt ?? 0),
+      -0.03 * sin(phase * 0.45),
     )
     for (const [i, k] of both.entries()) {
       const wave = k * sin(stride),
@@ -228,7 +242,7 @@ export function person(index, shadow) {
       // During stance the ankle travels backwards at the exact speed of
       // the root. During recovery it follows a smooth swing arc.
       const footPhase = k * cos(stride) > 0 ? wave : (2 / Math.PI) * Math.asin(wave)
-      const stepLength = friend ? (g.low ? 0.231 : 0.302) : 0.313
+      const stepLength = 0.313
       const reach = 0.045 * idle * k + stepLength * footPhase * walking + 0.078 * turn * k
       // Analytic two-link legs. Keep both soles grounded during a turn or idle.
       const ankleY = 0.102 + swingFoot * (0.099 + 0.041 * urgent) + 0.064 * swivel
@@ -249,23 +263,18 @@ export function person(index, shadow) {
           0.19 -
           0.26 * urgent -
           0.18 * effort +
-          (friend ? 0.83 * lean : 0.16 * crouch) -
+          0.16 * crouch -
           0.035 * k * sin(phase),
         -k * (0.065 + effort * 0.28),
         k * (0.035 + 0.064 * effort + 0.09 * crouch),
       )
       E.rotation.set(
-        0.5 * ready +
-          0.32 +
-          0.45 * urgent +
-          (friend ? 0.41 : 0.62) * effort +
-          0.11 * swingFoot +
-          0.23 * crouch,
+        0.5 * ready + 0.32 + 0.45 * urgent + 0.62 * effort + 0.11 * swingFoot + 0.23 * crouch,
         0,
         -k * (effort * 0.32 + 0.085 + 0.48 * ready),
       )
       H.rotation.set(0.032 + 0.072 * sin(phase + 0.45 * k), k * 0.13, 0)
-      if (!friend && !g.stun) solveArm(k, A, E, H, effort, listening, phase, index)
+      if (!g.stun) solveArm(k, A, E, H, effort, listening, phase, index)
       const contact = feet[i]
       contact.position.set(k * 0.134, 0.009, -reach + 0.04 * crouch)
       contact.scale.setScalar(1 - 0.5 * swingFoot)

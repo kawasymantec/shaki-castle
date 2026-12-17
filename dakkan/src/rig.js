@@ -18,7 +18,7 @@ const interpolate = (y, keys) => {
 }
 // All measurements are in metres in a common bind pose. Solid hardware,
 // cloth and skin share a skeleton and a single indexed vertex buffer.
-export function tailor() {
+export function tailor(companion = false) {
   const xyz = [],
     uv = [],
     colors = [],
@@ -26,6 +26,7 @@ export function tailor() {
     weights = [],
     indices = [[], [], []]
   const bones = [],
+    seams = new Map(),
     rig = {},
     jointIds = {},
     brow = [],
@@ -47,12 +48,21 @@ export function tailor() {
     jointIds[name] = bones.length
     bones.push(b)
   }
-  bone('hips', null, 0, 0.945)
-  bone('spine', 'hips', 0, 1.075)
-  bone('chest', 'spine', 0, 1.292)
+  bone('hips', null, 0, companion ? 0.99 : 0.945)
+  bone('spine', 'hips', 0, companion ? 1.125 : 1.075)
+  bone('chest', 'spine', 0, companion ? 1.32 : 1.292)
   bone('neck', 'chest', 0, 1.538, -0.018)
   bone('head', 'neck', 0, 1.615, -0.036)
   for (const k of both) {
+    if (companion) {
+      bone('arm' + k, 'chest', k * 0.145, 1.426)
+      bone('elbow' + k, 'arm' + k, k * 0.182, 1.168, 0.021)
+      bone('hand' + k, 'elbow' + k, k * 0.216, 0.917, -0.019)
+      bone('thigh' + k, 'hips', k * 0.087, 0.99)
+      bone('knee' + k, 'thigh' + k, k * 0.096, 0.545, -0.016)
+      bone('foot' + k, 'knee' + k, k * 0.11, 0.102)
+      continue
+    }
     bone('arm' + k, 'chest', k * 0.221, 1.456)
     bone('elbow' + k, 'arm' + k, k * 0.28, 1.148, 0.023)
     bone('hand' + k, 'elbow' + k, k * 0.302, 0.902, -0.06)
@@ -89,7 +99,7 @@ export function tailor() {
         yy = y + v.getY(i),
         zz = z + v.getZ(i)
       const p = sample ? sample(xx, yy, zz) : [0, 0]
-      vertex(xx, yy, zz, j, col, p[0], p[1])
+      vertex(xx, yy, zz, typeof j === 'function' ? j(yy) : j, col, p[0], p[1])
     }
     if (g.index) {
       for (const id of g.index.array) indices[sample?.slot ?? (sample ? 0 : 2)].push(id + o)
@@ -108,7 +118,7 @@ export function tailor() {
   }
   // A garment is a pair of half-lofts. Each row includes a fitted material
   // window for the front and back photographs to avoid sampling the backdrop.
-  function cloth(rows, skin, tint, n = 12, rumple = 0.002, sign = 1) {
+  function cloth(rows, skin, tint, n = 12, rumple = 0.002, fit) {
     const shade = new T.Color(tint)
     for (const back of [false, true]) {
       const base = xyz.length / 3
@@ -120,10 +130,20 @@ export function tailor() {
             t = cos(a)
           const fl =
             rumple * (0.72 * sin(a * 3 + y * 49) + 0.6 * cos(y * 77 - 2 * a) + 0.38 * sin(7 * a + y * 27))
-          const du = s * (back ? 1 : -1) * sign
+          const cut = fit?.(y, s, back, w, d, fl)
+          const du = (cut ? cut[0] / w : s) * (back ? 1 : -1)
           const col = shade.clone().multiplyScalar(brightness * (0.81 + 0.19 * Math.abs(t)) * (1 + fl * 13))
           const px = (back ? u2 : u) + (back ? rad2 : rad) * du
-          vertex(cx + s * (w + fl), y, cz - t * (d + fl), skin(y, s), col, px / 1254, v / 1254)
+          const dx = cut ? cut[0] : s * (w + fl)
+          const dz = cut ? (back ? 1 : -1) * cut[1] : -t * (d + fl)
+          const id = vertex(cx + dx, y, cz + dz, skin(y, s, back), col, px / 1254, v / 1254)
+          if (companion && (h === 0 || h === n)) {
+            // Match the actual cut edges. A trouser leg joins the other leg
+            // at the fly and the back of the same leg below the inseam.
+            const key = [cx + dx, y, cz + dz].map((v) => Math.round(v * 1e6)).join(',')
+            if (!seams.has(key)) seams.set(key, [])
+            seams.get(key).push(id)
+          }
           if (i && h) {
             const p = base + i * (n + 1) + h
             quad(0, p - n - 2, p - 1, p, p - n - 1)
@@ -149,6 +169,17 @@ export function tailor() {
     }
     g.setIndex(indices.flat())
     g.computeVertexNormals()
+    if (seams.size) {
+      const normals = g.attributes.normal
+      const v = new T.Vector3(),
+        w = new T.Vector3()
+      for (const ids of seams.values()) {
+        v.set(0, 0, 0)
+        for (const id of ids) v.add(w.fromBufferAttribute(normals, id))
+        v.normalize()
+        for (const id of ids) normals.setXYZ(id, v.x, v.y, v.z)
+      }
+    }
     if (lids.length) {
       g.morphTargetsRelative = true
       const closed = new Float32Array(xyz.length)

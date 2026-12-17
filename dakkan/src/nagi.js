@@ -50,7 +50,7 @@ export function lookAtRescuer(mission, player, gaze) {
   return (g, pose, { bodyYaw, d, bend, walking, dt, fresh }) => {
     const now = mission.seconds
     const target = wrap(angle(g, player) - bodyYaw)
-    const eyeHeight = g.floor + 1.575 - 0.45 * bend
+    const eyeHeight = g.floor + 1.553 - 0.418 * bend
     const elevation = Math.atan2(player.floor + 1.64 - mission.eye * 0.69 - eyeHeight, Math.max(d - 0.1, 0.5))
     const engaged = (1 - rise(Math.abs(target), 1.18, 2.4)) * (1 - rise(d, 1.9, 4.8))
     const cycle = (now + 0.35 * Math.sin(now * 0.67)) % 5.64

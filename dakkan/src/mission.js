@@ -1,4 +1,5 @@
 import { initializeGuard, patrol, distract, stagger } from './patrol.js'
+import { stridePerMetre } from './nagi-pose.js'
 import { player as p, move, doorState, byDoor, toggleDoor, teleport, floorHeight } from './navigation.js'
 import { path, worldPoint } from './approach-plan.js'
 import { watchDoor, byWatchDoor, toggleWatchDoor } from './watch-plan.js'
@@ -401,7 +402,7 @@ function follow(dt, walked) {
       nagi.yaw = angle(nagi, dst)
       nagi.low = dst.low || under(nagi.x, nagi.z)
       for (const k of ['x', 'z', 'floor']) nagi[k] += (dst[k] - nagi[k]) * f
-      nagi.stride += Math.min(budget, d) * 5.2
+      nagi.stride += Math.min(budget, d) * stridePerMetre
       nagi.walking = true
     }
     if (d <= budget) trail.shift()
