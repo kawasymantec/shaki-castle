@@ -32,6 +32,11 @@ try {
     await p.setContent(readFileSync('Dakkan-Sakusen-3D.html', 'utf8'))
   }
   await p.waitForSelector('body[data-ready]', { timeout: 60000 })
+  const fonts = await p.evaluate(async () => {
+    await document.fonts.ready
+    return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, ''))
+  })
+  assert.ok(fonts.includes('Noto Sans JP') && fonts.includes('Rajdhani'), 'Both bundled fonts loaded')
   mkdirSync('proof', { recursive: true })
   const shot = async (n) => {
     await p.waitForTimeout(550)

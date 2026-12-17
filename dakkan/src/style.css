@@ -1,3 +1,16 @@
+@font-face {
+  font-family: 'Noto Sans JP';
+  src: url('./fonts/noto-sans-jp.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Rajdhani;
+  src: url('./fonts/rajdhani-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0020-007E;
+}
 * {
   box-sizing: border-box;
 }
@@ -8,17 +21,17 @@
   --cream: #fff4dc;
   --water: #87f1d9;
   --hair: #e4d2a345;
-  --serif: 'Noto Serif CJK JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  --ui: 'Noto Sans JP', system-ui, sans-serif;
+  --numbers: Rajdhani, var(--ui);
   --t: max(22px, env(safe-area-inset-top));
   --b: max(26px, env(safe-area-inset-bottom));
   --l: max(30px, env(safe-area-inset-left));
   --r: max(30px, env(safe-area-inset-right));
 }
 body {
-  font:
-    15px/1.65 system-ui,
-    'Noto Sans CJK JP',
-    sans-serif;
+  font: 500 15px/1.65 var(--ui);
+  text-rendering: optimizeLegibility;
+  font-synthesis: none;
   color: #f7f4e9;
   background: #071621;
   margin: 0;
@@ -60,6 +73,9 @@ select {
   padding: 10px 16px;
   min-height: 43px;
 }
+button {
+  font-weight: 700;
+}
 button:focus-visible,
 select:focus-visible {
   outline: 3px solid var(--gold);
@@ -93,8 +109,8 @@ select:focus-visible {
   display: flex;
   align-items: center;
   gap: 15px;
-  font: 600 22px var(--serif);
-  letter-spacing: 6px;
+  font: 800 22px var(--ui);
+  letter-spacing: 0.2em;
 }
 .insignia svg {
   width: 42px;
@@ -106,15 +122,19 @@ select:focus-visible {
   background: #ffdca570;
 }
 .insignia small {
-  font: 13px system-ui;
-  letter-spacing: 2.4px;
+  font: 600 13px var(--numbers);
+  letter-spacing: 0.15em;
 }
 h1 {
-  font: 600 clamp(56px, 6.8vw, 116px) / 1.25 var(--serif);
-  letter-spacing: 0.1em;
+  font: 900 min(16vw, 94px) / 1.25 var(--ui);
+  letter-spacing: 0.055em;
   margin: 20px 0 21px;
   color: var(--cream);
   white-space: nowrap;
+}
+#screen:not(.inner) h1 {
+  transform-origin: left center;
+  transform: scaleX(0.88);
 }
 #screen.inner {
   background: linear-gradient(90deg, #02111afb, #051420cc);
@@ -123,7 +143,7 @@ h1 {
 #screen.inner h1 {
   font-size: clamp(30px, 3.4vw, 56px);
   white-space: normal;
-  letter-spacing: 0.055em;
+  letter-spacing: 0.045em;
 }
 #copy {
   font-size: 16px;
@@ -133,12 +153,15 @@ h1 {
 }
 #copy h2 {
   color: var(--cream);
-  font: 500 clamp(19px, 1.63vw, 29px) / 1.6 var(--serif);
-  letter-spacing: 0.035em;
+  font: 700 clamp(19px, 1.63vw, 29px) / 1.6 var(--ui);
+  letter-spacing: 0.045em;
   margin: 12px 0 15px;
 }
 #copy p {
   margin: 10px 0;
+  line-height: 1.84;
+  letter-spacing: 0.012em;
+  text-wrap: pretty;
 }
 #copy b {
   color: var(--gold);
@@ -186,7 +209,8 @@ h1 {
   color: var(--cream);
 }
 #menu button.primary {
-  font-weight: 700;
+  font-weight: 900;
+  letter-spacing: 0.07em;
   font-size: 17px;
   padding: 10px 27px;
   background: linear-gradient(110deg, #ffe7b7, #e1b876);
@@ -250,7 +274,7 @@ select {
   text-align: center;
 }
 #loading span {
-  font: 600 35px/1.5 var(--serif);
+  font: 900 35px/1.5 var(--ui);
   letter-spacing: 0.15em;
 }
 #loading div {
@@ -300,10 +324,15 @@ body[data-ready] #loading {
 .objective small,
 .objective b {
   display: block;
-  letter-spacing: 1.9px;
 }
 .objective small {
-  font-size: 13px;
+  font: 700 12px/1.6 var(--ui);
+  letter-spacing: 0.16em;
+}
+#clock {
+  font: 700 1.25em/1 var(--numbers);
+  letter-spacing: 0.065em;
+  font-variant-numeric: tabular-nums;
 }
 .objective small i {
   display: inline-block;
@@ -315,10 +344,14 @@ body[data-ready] #loading {
 }
 .objective b {
   color: var(--cream);
-  font: 600 23px/1.7 var(--serif);
+  font: 900 23px/1.68 var(--ui);
+  letter-spacing: 0.015em;
+  transform: scaleX(0.93);
+  transform-origin: left;
 }
 #place {
   font-size: 14px;
+  letter-spacing: 0.055em;
   color: #d1e2e6;
 }
 #mini {
@@ -363,8 +396,23 @@ body[data-ready] #loading {
   font-size: 14px;
   letter-spacing: 1px;
 }
+#label,
+#satchel,
+#alarm,
+#feed {
+  font-family: var(--numbers);
+  font-weight: 600;
+  letter-spacing: 0.035em;
+}
+#alarm {
+  font-weight: 800;
+  letter-spacing: 0.075em;
+}
+#label {
+  font-size: 1.08em;
+}
 #bearing {
-  font: bold 27px/1 system-ui;
+  font: bold 27px/1 var(--ui);
 }
 #contact {
   top: calc(var(--t) + 99px);
@@ -424,7 +472,6 @@ body[data-ready] #loading {
   display: grid;
   gap: 4px;
   font-size: 14px;
-  letter-spacing: 0.8px;
 }
 #companion {
   color: var(--water);
@@ -457,7 +504,7 @@ body[data-ready] #loading {
   border-color: white;
 }
 kbd {
-  font: 600 13px monospace;
+  font: 700 0.96em var(--numbers);
   padding: 3px 6px;
   border: 1px solid #adb8ba85;
   border-radius: 5px;
@@ -552,7 +599,6 @@ kbd {
   }
   h1 {
     margin: 14px 0;
-    font-size: min(15vw, 78px);
   }
   #menu button {
     padding: 9px 12px;
@@ -561,7 +607,7 @@ kbd {
   }
   #menu button.primary {
     min-width: 112px;
-    padding: 10px 17px;
+    padding: 10px 14px;
     font-size: 15px;
   }
   #menu #fullscreen {
@@ -584,12 +630,8 @@ kbd {
   #bearing {
     font-size: 19px;
   }
-  .objective small {
-    font-size: 11px;
-  }
   .objective b {
     font-size: clamp(14px, 4.2vw, 20px);
-    letter-spacing: 0.4px;
   }
   #place {
     font-size: 12px;

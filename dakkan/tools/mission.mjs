@@ -11,11 +11,12 @@ import {
   reset,
   restart,
   nagi,
+  wait,
   lure,
 } from '../src/mission.js'
-import { player as p, advanceDoor } from '../src/navigation.js'
-import { axis, advanceGate, jailPoint } from '../src/descent-plan.js'
-import { distance } from '../src/field.js'
+import { player as p, advanceDoor, test } from '../src/navigation.js'
+import { axis, advanceGate, jailPoint, junction } from '../src/descent-plan.js'
+import { beam, clear, distance, insideCrate } from '../src/field.js'
 const dt = 1 / 30
 const xy = ([x, z]) => ({ x, z })
 const toJail = (...v) => xy(jailPoint(...v))
@@ -55,12 +56,12 @@ const aisle = [
 ]
 viaBays.splice(16, 4, ...aisle)
 viaBays.splice(58, 4, ...aisle.slice().reverse())
-function play(pauses = {}, use = false, oldRoute = false) {
+function play(pauses = {}, { use = false, oldRoute = false, resumeAt = 0, stopAt } = {}) {
   const both = oldRoute ? original : viaBays
-  reset()
+  if (!resumeAt) reset()
   run.mode = 'play'
   run.assist = false
-  let index = 0,
+  let index = resumeAt,
     frame = 0,
     waitIndex = -1,
     pause = 0,
@@ -92,7 +93,7 @@ function play(pauses = {}, use = false, oldRoute = false) {
     pause -= dt
     tick(dt, Math.hypot(p.x - x, p.z - z))
     maxAlert = Math.max(maxAlert, run.alert)
-    if (run.mode !== 'play') break
+    if (run.mode !== 'play' || run.check === stopAt) break
     if (distance(p, dst) < 0.02 && pause <= 0) {
       if (dst === path.at(-1)) interact()
       if (index < both.length - 1) index++
@@ -102,7 +103,7 @@ function play(pauses = {}, use = false, oldRoute = false) {
 }
 // Walk the actual collision floor at the in-game speeds. No teleports,
 // removed enemies or forced success states along either round trip.
-const rush = play({ 11: 9 }, false, true)
+const rush = play({ 11: 9 }, { oldRoute: true })
 assert.equal(run.mode, 'lost')
 assert.match(run.reason, /西の巡回兵/)
 assert.ok(run.seconds < 20 && rush.index === 11)
@@ -113,7 +114,7 @@ assert.ok(silent.completed)
 assert.ok(run.back && run.check === 9 && distance(nagi, route[0]) < 2.12)
 assert.equal(run.escapes + run.diversions + run.retries, 0)
 console.log('Both returned without distraction or contact', silent, run.seconds)
-const alternate = play({ 9: 4.2, 37: 3.6, 56: 52.3, 69: 8.7 }, true)
+const alternate = play({ 9: 4.2, 37: 3.6, 56: 52.3, 69: 8.7 }, { use: true })
 assert.ok(alternate.completed && run.diversions > 0)
 console.log('Alternate return using a bell', alternate)
 const caught = play({ 9: 4.2, 37: 27, 56: 29.4, 69: 8.7 })
@@ -125,10 +126,7 @@ assert.equal(run.mode, 'play')
 assert.ok(run.check === last && run.back && distance(nagi, p) < 1.4)
 console.log('Restart after rescue', last)
 
-// Wait and regroup in the post-rescue stair checkpoint.
-import { wait } from '../src/mission.js'
-import { beam, clear } from '../src/field.js'
-import { junction } from '../src/descent-plan.js'
+// Wait and regroup after rescue.
 wait()
 const here = { ...nagi }
 for (let i = 0; i < 24; i++) {
@@ -158,3 +156,42 @@ assert.equal(clear(from, to, false), true)
 assert.equal(clear(from, to, true), false)
 assert.equal(guards.length, 5)
 console.log('Pause, regrouping, crouching and occlusion OK')
+
+// Reach every save by walking the route. Wait through a full patrol cycle,
+// checking actual sight and suspicion rather than just surviving grace.
+for (let id = 0; id <= 9; id++) {
+  play(shelter, { stopAt: id })
+  assert.equal(run.check, id)
+  const { bells, charge, back } = run
+  restart()
+  assert.deepEqual([run.bells, run.charge, run.back], [bells, charge, back])
+  assert.equal(run.eye, Number(run.crouch))
+  if (back) assert.equal(nagi.low, run.crouch)
+  for (const a of back ? [p, nagi] : [p]) {
+    assert.equal(test(a.x, a.z, a.floor), a.floor)
+    assert.ok(!insideCrate(a.x, a.z, a.floor))
+  }
+  for (let i = 0; i < 600; i++) {
+    tick(0.1, 0)
+    assert.equal(run.alert, 0, 'alert at checkpoint ' + id)
+    assert.equal(run.mode, 'play')
+  }
+  assert.equal(run.check, id)
+}
+console.log('All 10 restarts stay undetected for 60 seconds.')
+
+// Stop in the doorway on the way out. After being caught, recover in
+// cover and follow the ordinary route west, with no bell or push needed.
+const west = viaBays.lastIndexOf(route[12])
+play({ ...shelter, [west - 1]: 20 })
+assert.equal(run.mode, 'lost')
+assert.equal(run.check, 8)
+restart()
+assert.ok(run.crouch && nagi.low && run.back)
+assert.equal(guide().id, 12)
+for (let i = 0; i < 4 / dt; i++) tick(dt, 0)
+assert.equal(run.alert, 0)
+const escape = play({}, { resumeAt: west })
+assert.ok(escape.completed && distance(nagi, route[0]) < 2.12)
+assert.equal(run.escapes + run.diversions, 0)
+console.log('Caught at the north gallery, restarted and returned together to the well.')

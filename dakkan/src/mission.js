@@ -12,6 +12,7 @@ import {
   jailAngle,
   jailPoint,
   jailLocal,
+  passageX,
   foot,
   elbow,
 } from './descent-plan.js'
@@ -108,7 +109,9 @@ export function tell(text, sec = 3) {
   run.notice = text
   run.ttl = sec
 }
-function snap(id, at, next, label) {
+// The saved pose is a nearby hiding place, independent of where the
+// checkpoint was triggered. Low cover only works if both actors crouch.
+function snap(id, at, next, label, low = false) {
   if (id <= run.check) return
   run.check = id
   save = {
@@ -116,6 +119,7 @@ function snap(id, at, next, label) {
     at,
     next,
     label,
+    low,
     back: run.back,
     charge: run.charge,
     bells: run.bells,
@@ -124,7 +128,7 @@ function snap(id, at, next, label) {
   if (id) tell('記録　' + label, 2)
 }
 function restore() {
-  const { at, next, back, id } = save
+  const { at, next, back, id, low } = save
   const below = id === 4 || id === 5 || id === 6
   teleport({
     ...at,
@@ -143,8 +147,8 @@ function restore() {
   Object.assign(run, {
     mode: 'play',
     back,
-    crouch: false,
-    eye: 0,
+    crouch: low,
+    eye: Number(low),
     bells: save.bells,
     charge: save.charge,
     check: id,
@@ -160,7 +164,7 @@ function restore() {
   Object.assign(nagi, back ? pose(p) : friendStart, {
     rescuedAt: null,
     yaw: -jailAngle + Math.PI,
-    low: false,
+    low: back && low,
     stride: 0,
     walking: false,
   })
@@ -293,7 +297,8 @@ export function interact() {
       run.hold = false
       Object.assign(nagi, friendStart, { yaw: Math.PI - jailAngle, low: false, rescuedAt: run.seconds })
       trail = [{ ...jail(front.x, -46.4), low: false }, pose(p)]
-      snap(5, rescuePoint, jail(front.x, -43.2), '四番の牢')
+      // Face the clear lane along the grilles, tucked behind the low cargo.
+      snap(5, rescuePoint, jail(3.04, -45.76), '四番の牢', true)
       tell('ナギを救出。二人で井戸へ戻る', 4)
   }
 }
@@ -351,8 +356,10 @@ function milestones() {
   const x = p.x,
     z = p.z
   if (!run.back) {
-    if (x > -13.05 && z > 0) snap(1, route[11], route[12], '西回廊入口')
-    if (doubleDoor.open && z < -23 && x > 0) snap(2, pt([axis, -23.18]), route[16], '北の扉')
+    if (x > -13.05 && z > 0) snap(1, route[10], route[11], '西回廊入口')
+    // Just inside the double door, behind the first stone pier.
+    if (doubleDoor.open && z < -23 && x > 0)
+      snap(2, pt([axis - 1.8, -23.24]), pt([axis, -23.5]), '北の扉', true)
     if (x < foot + 0.34 && p.floor < -3.4) snap(3, route[19], route[20], '階段下')
     if (distance(p, route[30]) < 3.2) snap(4, route[30], route[31], '牢の入口')
   } else {
@@ -362,12 +369,13 @@ function milestones() {
       jailLocal(p.x, p.z)[0] < 1.41 &&
       distance(p, nagi) < 3.2
     )
-      snap(6, route[30], route[29], '地下通路')
+      snap(6, jail(passageX, door.z + 1.7), route[29], '地下通路')
     if (x > foot - 0.27 && x < foot + 3 && Math.abs(z - junction) < 1 && distance(p, nagi) < 3.2)
       snap(7, route[19], route[18], '帰りの階段')
+    // Clear the open doorway's sightline and face west behind the crates.
     if (x > 0 && z > -22 && z < -18 && distance(p, nagi) < 3.2)
-      snap(8, pt([axis, -21.42]), route[13], '北回廊')
-    if (distance(p, route[11]) < 4.3 && distance(p, nagi) < 3.2) snap(9, route[11], route[10], '西回廊出口')
+      snap(8, pt([-1.22, route[12].z]), route[12], '北回廊', true)
+    if (distance(p, route[11]) < 4.3 && distance(p, nagi) < 3.2) snap(9, route[10], route[9], '西回廊出口')
     if (distance(p, well) < 1.42 && distance(nagi, well) < 2.12) run.mode = 'won'
   }
 }

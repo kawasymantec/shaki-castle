@@ -47,7 +47,7 @@ export function paint(el, big = false) {
     c.translate(x, z)
     c.scale(1 / m, 1 / m)
     c.textAlign = 'center'
-    c.font = 'bold ' + size + 'px system-ui'
+    c.font = '700 ' + size + 'px Rajdhani, "Noto Sans JP", sans-serif'
     c.lineWidth = 5
     c.strokeStyle = '#05131d'
     c.strokeText(s, 0, 0)
@@ -172,7 +172,7 @@ export function paint(el, big = false) {
     c.translate(el.width / 2, el.height / 2)
     const a = -player.yaw
     c.fillStyle = gold
-    c.font = 'bold 23px Georgia'
+    c.font = '700 23px Rajdhani, sans-serif'
     c.textBaseline = 'middle'
     c.textAlign = 'center'
     c.fillText('N', 164 * Math.sin(a), -164 * Math.cos(a))
